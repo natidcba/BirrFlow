@@ -6,34 +6,41 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    runs-on: ubuntu-24.04
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
+      - name: Configure Android SDK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdkmanager --version
           yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Build BirrFlow
-        run: |
-          unzip -q BirrFlow-phone-cloud-build.zip
-          cd BirrFlow
-          gradle :app:assembleWithSmsDebug
+      - name: Extract original BirrFlow project
+        run: unzip -q BirrFlow-phone-cloud-build.zip
+
+      - name: Build SMS-enabled APK
+        working-directory: BirrFlow
+        run: gradle :app:assembleWithSmsDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BirrFlow-SMS-APK
           path: BirrFlow/app/build/outputs/apk/withSms/debug/*.apk
+          if-no-files-found: error
