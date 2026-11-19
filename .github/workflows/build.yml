@@ -1,4 +1,4 @@
-name: Build BirrFlow SMS APK
+name: Build and verify BirrFlow SMS APK
 
 on:
   workflow_dispatch:
@@ -25,15 +25,11 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          echo "Android SDK root: $SDK_ROOT"
           SDKMANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
           if [ -z "$SDKMANAGER" ]; then
             echo "sdkmanager was not found under $SDK_ROOT"
-            echo "Available SDK directories:"
-            ls -la "$SDK_ROOT" || true
             exit 1
           fi
-          echo "Found sdkmanager: $SDKMANAGER"
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
@@ -51,9 +47,23 @@ jobs:
         working-directory: BirrFlow
         run: gradle :app:assembleWithSmsDebug
 
-      - name: Upload APK
+      - name: Verify APK signature, alignment, and device requirements
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="BirrFlow/app/build/outputs/apk/withSms/debug/app-withSms-debug.apk"
+          TOOLS="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/build-tools/35.0.0"
+          test -s "$APK"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$TOOLS/zipalign" -c -v 4 "$APK"
+          "$TOOLS/aapt" dump badging "$APK" | tee /tmp/birrflow-badging.txt
+          grep -q "sdkVersion:'26'" /tmp/birrflow-badging.txt
+          grep -q "package: name='com.birrflow.app'" /tmp/birrflow-badging.txt
+          sha256sum "$APK"
+
+      - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: BirrFlow-SMS-APK
+          name: BirrFlow-A31-Verified-APK
           path: BirrFlow/app/build/outputs/apk/withSms/debug/*.apk
           if-no-files-found: error
