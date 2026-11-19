@@ -305,6 +305,16 @@ for import_name in access_imports:
             "package com.birrflow.app.ui.screens\n\n" + line + "\n",
             1
         )
+access_state_anchor = """    val c = Bf.c
+    val last = store.lastAccount
+"""
+access_state_replacement = """    val c = Bf.c
+    val cinematic = LocalCinematic.current
+    val last = store.lastAccount
+"""
+if access_state_anchor not in access_text:
+    raise SystemExit("Account access motion state anchor not found")
+access_text = access_text.replace(access_state_anchor, access_state_replacement, 1)
 old_logo = """    var error by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
