@@ -56,6 +56,10 @@ jobs:
         working-directory: BirrFlow
         run: python3 apply_provider_stats_patch.py
 
+      - name: Apply provider statistics privacy patch
+        working-directory: BirrFlow
+        run: python3 apply_provider_privacy_patch.py
+
       - name: Build SMS-enabled APK
         working-directory: BirrFlow
         run: gradle :app:assembleWithSmsDebug
