@@ -470,3 +470,89 @@ if old_logo not in access_text:
     raise SystemExit("Account access logo anchor not found; refusing partial edit")
 access_text = access_text.replace(old_logo, new_logo, 1)
 access.write_text(access_text)
+
+
+# Afaan Oromoo (standard Latin Qubee) language support.
+settings_file = ROOT / "app/src/main/java/com/birrflow/app/data/SettingsStore.kt"
+settings_text = settings_file.read_text()
+settings_text = settings_text.replace("enum class AppLang { EN, AM }", "enum class AppLang { EN, AM, OM }")
+settings_text = settings_text.replace("val amharic: Boolean get() = lang == AppLang.AM", "val amharic: Boolean get() = lang == AppLang.AM\n    val oromo: Boolean get() = lang == AppLang.OM")
+settings_file.write_text(settings_text)
+
+theme_file = ROOT / "app/src/main/java/com/birrflow/app/ui/theme/Theme.kt"
+theme_text = theme_file.read_text()
+theme_text = theme_text.replace(
+    "val LocalAmharic = staticCompositionLocalOf { false }",
+    "val LocalAmharic = staticCompositionLocalOf { false }\nval LocalOromo = staticCompositionLocalOf { false }"
+)
+old_tr = '''fun tr(en: String, am: String): String = if (LocalAmharic.current) am else en'''
+new_tr = '''private val oromoUi = mapOf(
+    "Home" to "Mana", "Activity" to "Sochii", "Insights" to "Xiinxala", "Plan" to "Karoora",
+    "Settings" to "Qindaa'ina", "English" to "Ingiliffa", "አማርኛ" to "Afaan Oromoo",
+    "Afaan Oromoo" to "Afaan Oromoo", "Choose your language" to "Afaan kee filadhu",
+    "Language & look" to "Afaanii fi bifa", "My NEGUS profile" to "Piroofaayila NEGUS koo",
+    "Switch account / Log out" to "Akkaawuntii jijjiiri / Ba'i",
+    "Your profile and financial records stay on this phone." to "Piroofaayilli fi galmeen maallaqaa kee bilbila kana irratti qofa kuufama.",
+    "Income" to "Galii", "Expense" to "Baasi", "Expenses" to "Baasiwwan",
+    "Profit" to "Bu'aa", "Amount" to "Hanga", "Save" to "Olkaa'i", "Cancel" to "Dhiisi",
+    "Back" to "Duubatti", "Search" to "Barbaadi", "All" to "Hunda", "Personal" to "Dhuunfaa",
+    "Business" to "Daldala", "Student" to "Barataa", "Employee" to "Hojjetaa",
+    "Today" to "Har'a", "Week" to "Torban", "Month" to "Ji'a", "Year" to "Waggaa",
+    "All time" to "Yeroo hunda", "Add transaction" to "Daldala dabali",
+    "Transaction" to "Daldala", "What was this for?" to "Kun maalif ture?",
+    "Where did it come from?" to "Eessaa dhufe?", "Category name" to "Maqaa ramaddii",
+    "No data to analyse yet" to "Ammaaf xiinxaluuf odeeffannoon hin jiru",
+    "Nothing here yet" to "Ammaaf homtuu as hin jiru", "No matches" to "Walsimsiisaan hin jiru",
+    "Monthly budget" to "Baajata ji'aa", "Category budgets" to "Baajata ramaddii",
+    "Set" to "Qindeessi", "Edit" to "Gulaali", "Theme" to "Bifa",
+    "System" to "Sirna", "Dark" to "Dukkana", "Light" to "Ifa",
+    "Ethiopian calendar" to "Lakkoofsa Itoophiyaa", "Cinematic 3D effects" to "Miira sinimaa 3D",
+    "Hide amounts" to "Hanga dhoksi", "Unlock" to "Bani", "Close" to "Cufi",
+    "Visit portfolio" to "Poortifooliyoo daawwadhu", "Built by Natnael" to "Natnael kan ijaare",
+    "Good morning" to "Akkam bulte", "Good afternoon" to "Akkam oolte", "Good evening" to "Akkam galgala",
+    "Know where every birr goes." to "Birriin hundi eessa akka deemu beeki.",
+    "Where your money goes" to "Maallaqni kee eessa akka deemu",
+    "Savings rate" to "Sadarkaa qusannaa", "Spending" to "Baasi",
+    "No income in this period" to "Yeroo kana galiin hin jiru",
+    "Set a monthly limit" to "Daangaa ji'aa qindeessi",
+    "Tap to choose how much you want to spend each month." to "Ji'atti hammam baasuu akka barbaaddu filachuuf tuqi."
+)
+@Composable
+@ReadOnlyComposable
+fun tr(en: String, am: String): String = when {
+    LocalOromo.current -> oromoUi[en] ?: en
+    LocalAmharic.current -> am
+    else -> en
+}'''
+if old_tr not in theme_text:
+    raise SystemExit("Translation function anchor not found")
+theme_text = theme_text.replace(old_tr, new_tr, 1)
+theme_text = theme_text.replace(
+    "    amharic: Boolean,\n    cinematic: Boolean,",
+    "    amharic: Boolean,\n    oromo: Boolean,\n    cinematic: Boolean,"
+)
+theme_text = theme_text.replace(
+    "        LocalAmharic provides amharic,",
+    "        LocalAmharic provides amharic,\n        LocalOromo provides oromo,"
+)
+theme_file.write_text(theme_text)
+
+main_file = ROOT / "app/src/main/java/com/birrflow/app/MainActivity.kt"
+main_text = main_file.read_text()
+main_text = main_text.replace(
+    "BirrFlowTheme(s.theme, s.amharic, s.cinematic, s.hideAmounts, s.ethiopianCalendar)",
+    "BirrFlowTheme(s.theme, s.amharic, s.oromo, s.cinematic, s.hideAmounts, s.ethiopianCalendar)"
+)
+main_file.write_text(main_text)
+
+for relative in [
+    "app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt",
+    "app/src/main/java/com/birrflow/app/ui/screens/OnboardingScreen.kt",
+]:
+    f = ROOT / relative
+    t = f.read_text()
+    t = t.replace(
+        'listOf("English", "አማርኛ"), if (s.lang == AppLang.AM) 1 else 0,\n                    { i -> vm.updateSettings { it.copy(lang = if (i == 1) AppLang.AM else AppLang.EN) } },',
+        'listOf("English", "አማርኛ", "Afaan Oromoo"), when (s.lang) { AppLang.AM -> 1; AppLang.OM -> 2; else -> 0 },\n                    { i -> vm.updateSettings { it.copy(lang = when (i) { 1 -> AppLang.AM; 2 -> AppLang.OM; else -> AppLang.EN }) } },'
+    )
+    f.write_text(t)
