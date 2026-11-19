@@ -527,6 +527,7 @@ fun tr(en: String, am: String): String = when {
 if old_tr not in theme_text:
     raise SystemExit("Translation function anchor not found")
 theme_text = theme_text.replace(old_tr, new_tr, 1)
+theme_text = theme_text.replace("@Composable\\n@ReadOnlyComposable\\nprivate val oromoUi = mapOf(", "private val oromoUi = mapOf(", 1)
 theme_text = theme_text.replace(
     "    amharic: Boolean,\n    cinematic: Boolean,",
     "    amharic: Boolean,\n    oromo: Boolean,\n    cinematic: Boolean,"
