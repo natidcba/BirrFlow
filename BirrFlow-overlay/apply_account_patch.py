@@ -152,3 +152,57 @@ edit("app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt",
 edit("app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt",
 """Everything stays on this phone. BirrFlow has no account and sends nothing to a server.""",
 """Your account and financial records stay on this phone. Nothing is synced to a cloud account.""")
+
+# Branding and profile presentation are applied after the account integration patch.
+manifest = ROOT / "app/src/main/AndroidManifest.xml"
+xml = manifest.read_text()
+start = xml.find("<application")
+end = xml.find(">", start)
+if start < 0 or end < 0:
+    raise SystemExit("Could not locate the Android application manifest tag")
+tag = xml[start:end + 1]
+import re
+for attr, value in (("label", "NEGUS • BirrFlow"), ("icon", "@drawable/negus_launcher"), ("roundIcon", "@drawable/negus_launcher")):
+    pattern = rf'android:{attr}="[^"]*"'
+    replacement = f'android:{attr}="{value}"'
+    if re.search(pattern, tag):
+        tag = re.sub(pattern, replacement, tag, count=1)
+    else:
+        tag = tag[:-1] + f' android:{attr}="{value}">'
+xml = xml[:start] + tag + xml[end + 1:]
+manifest.write_text(xml)
+
+settings = ROOT / "app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt"
+settings_text = settings.read_text()
+if "import androidx.lifecycle.compose.collectAsStateWithLifecycle" not in settings_text:
+    settings_text = settings_text.replace("package com.birrflow.app.ui.screens\\n", "package com.birrflow.app.ui.screens\\n\\nimport androidx.lifecycle.compose.collectAsStateWithLifecycle\\n", 1)
+if "import androidx.compose.foundation.background" not in settings_text:
+    settings_text = settings_text.replace("import androidx.compose.foundation.layout.*", "import androidx.compose.foundation.layout.*\\nimport androidx.compose.foundation.background\\nimport androidx.compose.foundation.shape.CircleShape\\nimport androidx.compose.ui.draw.clip", 1)
+settings_text = re.sub(r'(fun SettingsScreen\\([^\\n]*onLogout: \\(\\) -> Unit\\) \\{\\n)', r'\\1    val account by vm.account.collectAsStateWithLifecycle()\\n', settings_text, count=1)
+settings_text = settings_text.replace('SectionHeader(tr("Local account", "የግል አካውንት"))', 'SectionHeader(tr("My NEGUS profile", "የኔ NEGUS ፕሮፋይል"))')
+settings_text = settings_text.replace('Text(tr("Your account and financial records stay on this phone. Switch accounts or log out below.", "አካውንትዎ እና የገንዘብ መዝገቦችዎ በዚህ ስልክ ላይ ብቻ ይቀመጣሉ።"), style = Tx.small, color = c.textDim)', '''Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(58.dp).clip(CircleShape).background(c.income.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                        Text(account?.name?.trim()?.take(1)?.uppercase() ?: "N", style = Tx.h1, color = c.income)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(account?.name ?: "No active profile", style = Tx.h2, color = c.text)
+                        Text(account?.role ?: "Local account", style = Tx.small, color = c.income)
+                        Text(account?.contact.orEmpty(), style = Tx.small, color = c.textDim)
+                    }
+                }
+                Text(tr("Your profile and financial records stay on this phone.", "ፕሮፋይልዎ እና የገንዘብ መዝገቦችዎ በዚህ ስልክ ላይ ብቻ ይቀመጣሉ።"), style = Tx.small, color = c.textDim)''')
+settings.write_text(settings_text)
+
+icon = ROOT / "app/src/main/res/drawable/negus_launcher.xml"
+icon.parent.mkdir(parents=True, exist_ok=True)
+icon.write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#07382F" android:pathData="M0,0h108v108h-108z"/>
+    <path android:fillColor="#D9B66F" android:pathData="M54,10a44,44 0,1 0,0.1 0z"/>
+    <path android:fillColor="#07382F" android:pathData="M54,18a36,36 0,1 0,0.1 0z"/>
+    <path android:fillColor="#D9B66F" android:pathData="M24,43 L16,29 L34,35 L43,21 L54,33 L65,21 L74,35 L92,29 L84,47 L86,64 L76,83 L54,94 L32,83 L22,64 Z"/>
+    <path android:fillColor="#07382F" android:pathData="M34,48 Q54,34 74,48 L70,73 Q54,88 38,73 Z"/>
+    <path android:fillColor="#D9B66F" android:pathData="M40,54 Q46,49 51,54 L49,58 Q45,56 41,59 Z M57,54 Q63,49 68,54 L67,59 Q62,56 59,58 Z M48,66 Q54,61 60,66 Q58,73 54,73 Q50,73 48,66 Z"/>
+    <path android:fillColor="#D9B66F" android:pathData="M48,79 Q54,83 60,79 L58,85 Q54,88 50,85 Z"/>
+</vector>''')
