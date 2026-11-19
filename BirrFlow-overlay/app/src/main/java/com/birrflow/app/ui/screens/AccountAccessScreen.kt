@@ -10,12 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.birrflow.app.R
 import com.birrflow.app.data.AccountStore
 import com.birrflow.app.data.LocalAccount
 import com.birrflow.app.ui.components.BfChip
@@ -38,7 +35,7 @@ fun AccountAccessScreen(store: AccountStore, onAuthenticated: (LocalAccount) -> 
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.negus_lion), "NEGUS lion emblem", Modifier.fillMaxWidth().height(185.dp), contentScale = ContentScale.Fit)
+        Text("🦁", modifier = Modifier.padding(top = 18.dp, bottom = 18.dp), style = Tx.display, color = c.income)
         Text("NEGUS", style = Tx.display, color = c.text)
         Text("BIRRFLOW", style = Tx.label, color = c.income)
         Text("Your money. Your phone. Your control.", style = Tx.body, color = c.textDim)
