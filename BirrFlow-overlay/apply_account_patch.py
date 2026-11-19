@@ -528,6 +528,7 @@ if old_tr not in theme_text:
     raise SystemExit("Translation function anchor not found")
 theme_text = theme_text.replace(old_tr, new_tr, 1)
 theme_text = theme_text.replace("@Composable\\n@ReadOnlyComposable\\nprivate val oromoUi = mapOf(", "private val oromoUi = mapOf(", 1)
+theme_text = re.sub(r"(?m)^@Composable\\s*\\n@ReadOnlyComposable\\s*\\n(?=private val oromoUi)", "", theme_text)
 theme_text = theme_text.replace(
     "    amharic: Boolean,\n    cinematic: Boolean,",
     "    amharic: Boolean,\n    oromo: Boolean,\n    cinematic: Boolean,"
