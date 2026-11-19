@@ -150,7 +150,5 @@ edit("app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt",
             // ---- look & language ------------------------------------------------------------------------
 """)
 edit("app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt",
-""""Everything stays on this phone. BirrFlow has no account and sends nothing to a server.",
-                        "ሁሉም መረጃ በዚህ ስልክ ላይ ብቻ ይቀመጣል። BirrFlow አካውንት የለውም፣ ምንም ወደ ሰርቨር አይልክም။" """.trim(),
-""""Your account and financial records stay on this phone. Nothing is synced to a cloud account.",
-                        "አካውንትዎ እና የገንዘብ መዝገቦችዎ በዚህ ስልክ ላይ ብቻ ይቀመጣሉ። ወደ ክላውድ አይላኩም。" """.trim())
+"""Everything stays on this phone. BirrFlow has no account and sends nothing to a server.""",
+"""Your account and financial records stay on this phone. Nothing is synced to a cloud account.""")
