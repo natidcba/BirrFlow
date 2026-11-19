@@ -76,3 +76,18 @@ jobs:
           name: BirrFlow-A31-Verified-APK
           path: BirrFlow/app/build/outputs/apk/withSms/debug/*.apk
           if-no-files-found: error
+
+      - name: Package source snapshot for safe UI review
+        if: always()
+        run: |
+          zip -qr /tmp/BirrFlow-source-review.zip \
+            BirrFlow/app/src/main/java \
+            BirrFlow/app/src/main/res \
+            BirrFlow/app/src/main/AndroidManifest.xml
+      - name: Upload source snapshot for safe UI review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BirrFlow-Source-Review
+          path: /tmp/BirrFlow-source-review.zip
+          if-no-files-found: warn
