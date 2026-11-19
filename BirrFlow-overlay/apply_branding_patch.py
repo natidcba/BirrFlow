@@ -55,6 +55,12 @@ d.text(((S-(bb[2]-bb[0]))/2, 410), word, font=f_brand, fill=(245, 248, 248, 255)
 # Green underline
 d.arc((78, 447, 434, 510), start=195, end=345, fill=(0, 235, 125, 255), width=6)
 
+# Use the exact official artwork supplied by the app owner for every launcher density.
+logo_path = Path(__file__).with_name("birrflow_icon_small.jpg")
+if not logo_path.exists():
+    raise SystemExit(f"Official BirrFlow logo asset missing: {logo_path}")
+im = Image.open(logo_path).convert("RGBA")
+
 manifest = ROOT / "AndroidManifest.xml"
 if not manifest.exists():
     raise SystemExit("AndroidManifest.xml not found")
