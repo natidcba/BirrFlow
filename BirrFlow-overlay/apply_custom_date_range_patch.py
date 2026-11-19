@@ -95,15 +95,15 @@ add_after("""            GlassCard(Modifier.fillMaxWidth().cascadeIn(0)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Money in", "Galii"), style = Tx.small, color = c.income)
-                        MoneyText(sum.incomeMinor, Tx.num, c.income, hideAmounts)
+                        MoneyText(sum.incomeMinor, Tx.num, c.income)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(tr("Money out", "Baasi"), style = Tx.small, color = c.expense)
-                        MoneyText(sum.expenseMinor, Tx.num, c.expense, hideAmounts)
+                        MoneyText(sum.expenseMinor, Tx.num, c.expense)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(tr("Net", "Haftee"), style = Tx.small, color = c.textDim)
-                        MoneyText(sum.profitMinor, Tx.num, c.text, hideAmounts)
+                        MoneyText(sum.profitMinor, Tx.num, c.text)
                     }
                 }
                 Text("${sum.count} ${tr("transactions in selected dates", "daldala guyyaa filatame keessatti")}", style = Tx.small, color = c.textDim)
