@@ -39,7 +39,7 @@ class AccountStore private constructor(context: Context) {
         val id = java.util.UUID.randomUUID().toString()
         val saltBytes = ByteArray(16).also(random::nextBytes)
         val salt = Base64.encodeToString(saltBytes, Base64.NO_WRAP)
-        val hash = hashPassword(password, saltBytes)
+        val hash = Base64.encodeToString(hashPassword(password, saltBytes), Base64.NO_WRAP)
         // The first profile inherits the existing database so current records are preserved.
         val db = if (_accounts.value.isEmpty()) "birrflow.db" else "birrflow_$id.db"
         val account = LocalAccount(id, n, c, role, salt, hash, db)
