@@ -60,6 +60,10 @@ jobs:
         working-directory: BirrFlow
         run: python3 apply_provider_privacy_patch.py
 
+      - name: Apply custom date-range insights patch
+        working-directory: BirrFlow
+        run: python3 apply_custom_date_range_patch.py
+
       - name: Build SMS-enabled APK
         working-directory: BirrFlow
         run: gradle :app:assembleWithSmsDebug
