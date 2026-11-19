@@ -175,10 +175,10 @@ manifest.write_text(xml)
 settings = ROOT / "app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt"
 settings_text = settings.read_text()
 if "import androidx.lifecycle.compose.collectAsStateWithLifecycle" not in settings_text:
-    settings_text = settings_text.replace("package com.birrflow.app.ui.screens\\n", "package com.birrflow.app.ui.screens\\n\\nimport androidx.lifecycle.compose.collectAsStateWithLifecycle\\n", 1)
+    settings_text = settings_text.replace("package com.birrflow.app.ui.screens\n", "package com.birrflow.app.ui.screens\n\nimport androidx.lifecycle.compose.collectAsStateWithLifecycle\n", 1)
 if "import androidx.compose.foundation.background" not in settings_text:
-    settings_text = settings_text.replace("import androidx.compose.foundation.layout.*", "import androidx.compose.foundation.layout.*\\nimport androidx.compose.foundation.background\\nimport androidx.compose.foundation.shape.CircleShape\\nimport androidx.compose.ui.draw.clip", 1)
-settings_text = re.sub(r'(fun SettingsScreen\\([^\\n]*onLogout: \\(\\) -> Unit\\) \\{\\n)', r'\\1    val account by vm.account.collectAsStateWithLifecycle()\\n', settings_text, count=1)
+    settings_text = settings_text.replace("import androidx.compose.foundation.layout.*", "import androidx.compose.foundation.layout.*\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip", 1)
+settings_text = re.sub(r'(fun SettingsScreen\([^\n]*onLogout: \(\) -> Unit\) \{\n)', r'\1    val account by vm.account.collectAsStateWithLifecycle()\n', settings_text, count=1)
 settings_text = settings_text.replace('SectionHeader(tr("Local account", "የግል አካውንት"))', 'SectionHeader(tr("My NEGUS profile", "የኔ NEGUS ፕሮፋይል"))')
 settings_text = settings_text.replace('Text(tr("Your account and financial records stay on this phone. Switch accounts or log out below.", "አካውንትዎ እና የገንዘብ መዝገቦችዎ በዚህ ስልክ ላይ ብቻ ይቀመጣሉ።"), style = Tx.small, color = c.textDim)', '''Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(Modifier.size(58.dp).clip(CircleShape).background(c.income.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
