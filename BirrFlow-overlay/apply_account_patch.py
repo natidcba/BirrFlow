@@ -556,3 +556,19 @@ for relative in [
         'listOf("English", "አማርኛ", "Afaan Oromoo"), when (s.lang) { AppLang.AM -> 1; AppLang.OM -> 2; else -> 0 },\n                    { i -> vm.updateSettings { it.copy(lang = when (i) { 1 -> AppLang.AM; 2 -> AppLang.OM; else -> AppLang.EN }) } },'
     )
     f.write_text(t)
+
+
+# Ensure both language pickers expose all three options regardless of source indentation.
+import re as _re
+for relative in [
+    "app/src/main/java/com/birrflow/app/ui/screens/SettingsScreen.kt",
+    "app/src/main/java/com/birrflow/app/ui/screens/OnboardingScreen.kt",
+]:
+    f = ROOT / relative
+    t = f.read_text()
+    t = _re.sub(
+        r'listOf\("English", "አማርኛ"\),\s*if \(s\.lang == AppLang\.AM\) 1 else 0,\s*\{ i -> vm\.updateSettings \{ it\.copy\(lang = if \(i == 1\) AppLang\.AM else AppLang\.EN\) \} \},',
+        'listOf("English", "አማርኛ", "Afaan Oromoo"), when (s.lang) { AppLang.AM -> 1; AppLang.OM -> 2; else -> 0 },\n                            { i -> vm.updateSettings { it.copy(lang = when (i) { 1 -> AppLang.AM; 2 -> AppLang.OM; else -> AppLang.EN }) } },',
+        t
+    )
+    f.write_text(t)
