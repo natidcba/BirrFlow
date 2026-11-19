@@ -48,6 +48,10 @@ jobs:
       - name: Apply account-system source overlay
         run: cp -a BirrFlow-overlay/. BirrFlow/
 
+      - name: Apply account-system integration patch
+        working-directory: BirrFlow
+        run: python3 apply_account_patch.py
+
       - name: Build SMS-enabled APK
         working-directory: BirrFlow
         run: gradle :app:assembleWithSmsDebug
