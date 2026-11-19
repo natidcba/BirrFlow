@@ -466,9 +466,13 @@ new_logo = """    var error by remember { mutableStateOf<String?>(null) }
             )
         }
 """
-if old_logo not in access_text:
+if old_logo in access_text:
+    access_text = access_text.replace(old_logo, new_logo, 1)
+elif "Compact NEGUS / BirrFlow brand lockup" in access_text:
+    # The custom NEGUS login/sign-up screen is already branded; preserve it.
+    pass
+else:
     raise SystemExit("Account access logo anchor not found; refusing partial edit")
-access_text = access_text.replace(old_logo, new_logo, 1)
 access.write_text(access_text)
 
 
