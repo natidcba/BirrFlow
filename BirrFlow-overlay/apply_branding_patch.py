@@ -70,8 +70,8 @@ icon_name = m.group(1) if m else "ic_launcher"
 # The manifest previously pointed at the legacy crown vector (@drawable/negus_launcher),
 # so the generated official artwork was never used by Android launchers.
 icon_name = "ic_launcher"
-xml = re.sub(r'android:icon\\s*=\\s*"[^"]+"', 'android:icon="@mipmap/ic_launcher"', xml)
-xml = re.sub(r'android:roundIcon\\s*=\\s*"[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', xml)
+xml = re.sub(r'android:icon\s*=\s*"[^"]+"', 'android:icon="@mipmap/ic_launcher"', xml)
+xml = re.sub(r'android:roundIcon\s*=\s*"[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', xml)
 manifest.write_text(xml)
 
 dirs = sorted(RES.glob("mipmap*"))
