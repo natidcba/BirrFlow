@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/build.yml"
       - "BirrFlow-phone-cloud-build.zip"
+      - "BirrFlow-overlay/**"
 
 jobs:
   build:
@@ -43,6 +44,9 @@ jobs:
 
       - name: Extract BirrFlow project
         run: unzip -q BirrFlow-phone-cloud-build.zip
+
+      - name: Apply account-system source overlay
+        run: cp -a BirrFlow-overlay/. BirrFlow/
 
       - name: Build SMS-enabled APK
         working-directory: BirrFlow
