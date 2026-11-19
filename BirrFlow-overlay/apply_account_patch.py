@@ -232,6 +232,7 @@ main_imports = [
     "androidx.compose.animation.slideInHorizontally",
     "androidx.compose.animation.slideOutHorizontally",
     "androidx.compose.animation.core.tween",
+    "com.birrflow.app.ui.theme.LocalCinematic",
 ]
 for import_name in main_imports:
     line = f"import {import_name}"
@@ -247,26 +248,38 @@ old_transition = """                transitionSpec = { fadeIn() togetherWith fad
                 CinematicPage(dir = if (target.isTab) -1 else 1) {
 """
 new_transition = """                transitionSpec = {
-                    val movingForward = targetState.screen.ordinal >= initialState.screen.ordinal
-                    val enterOffset: (Int) -> Int = { width -> if (movingForward) width / 8 else -width / 8 }
-                    val exitOffset: (Int) -> Int = { width -> if (movingForward) -width / 8 else width / 8 }
-                    (
-                        fadeIn(tween(420)) +
-                            slideInHorizontally(animationSpec = tween(520), initialOffsetX = enterOffset) +
-                            scaleIn(initialScale = 0.965f, animationSpec = tween(520))
-                    ) togetherWith (
-                        fadeOut(tween(260)) +
-                            slideOutHorizontally(animationSpec = tween(420), targetOffsetX = exitOffset) +
-                            scaleOut(targetScale = 0.985f, animationSpec = tween(420))
-                    )
+                    if (cinematic) {
+                        val movingForward = targetState.screen.ordinal >= initialState.screen.ordinal
+                        val enterOffset: (Int) -> Int = { width -> if (movingForward) width / 8 else -width / 8 }
+                        val exitOffset: (Int) -> Int = { width -> if (movingForward) -width / 8 else width / 8 }
+                        (
+                            fadeIn(tween(420)) +
+                                slideInHorizontally(animationSpec = tween(520), initialOffsetX = enterOffset) +
+                                scaleIn(initialScale = 0.965f, animationSpec = tween(520))
+                        ) togetherWith (
+                            fadeOut(tween(260)) +
+                                slideOutHorizontally(animationSpec = tween(420), targetOffsetX = exitOffset) +
+                                scaleOut(targetScale = 0.985f, animationSpec = tween(420))
+                        )
+                    } else {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                    }
                 },
                 label = "screens"
-            ) { target ->
-                CinematicPage(dir = if (target.screen == Screen.HOME) -1 else 1) {
 """
 if old_transition not in main_text:
     raise SystemExit("Cinematic navigation transition anchor not found; refusing partial edit")
 main_text = main_text.replace(old_transition, new_transition, 1)
+shell_anchor = """        val s by vm.settings.collectAsState()
+        val scope = rememberCoroutineScope()
+"""
+shell_replacement = """        val s by vm.settings.collectAsState()
+        val cinematic = LocalCinematic.current
+        val scope = rememberCoroutineScope()
+"""
+if shell_anchor not in main_text:
+    raise SystemExit("Shell motion preference anchor not found")
+main_text = main_text.replace(shell_anchor, shell_replacement, 1)
 main_activity.write_text(main_text)
 
 access = ROOT / "app/src/main/java/com/birrflow/app/ui/screens/AccountAccessScreen.kt"
