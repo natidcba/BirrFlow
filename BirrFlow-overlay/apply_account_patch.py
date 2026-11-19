@@ -266,6 +266,8 @@ new_transition = """                transitionSpec = {
                     }
                 },
                 label = "screens"
+            ) { target ->
+                CinematicPage(dir = if (target.screen == Screen.HOME) -1 else 1) {
 """
 if old_transition not in main_text:
     raise SystemExit("Cinematic navigation transition anchor not found; refusing partial edit")
