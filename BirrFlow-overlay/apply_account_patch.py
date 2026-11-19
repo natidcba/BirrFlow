@@ -220,3 +220,124 @@ icon.write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/and
     <path android:fillColor="#D9B66F" android:pathData="M40,54 Q46,49 51,54 L49,58 Q45,56 41,59 Z M57,54 Q63,49 68,54 L67,59 Q62,56 59,58 Z M48,66 Q54,61 60,66 Q58,73 54,73 Q50,73 48,66 Z"/>
     <path android:fillColor="#D9B66F" android:pathData="M48,79 Q54,83 60,79 L58,85 Q54,88 50,85 Z"/>
 </vector>''')
+
+
+# Cinematic navigation and branded entry reveal. Keep the existing navigation state
+# machine and all feature destinations intact; only enrich their transitions.
+main_activity = ROOT / "app/src/main/java/com/birrflow/app/MainActivity.kt"
+main_text = main_activity.read_text()
+main_imports = [
+    "androidx.compose.animation.scaleIn",
+    "androidx.compose.animation.scaleOut",
+    "androidx.compose.animation.slideInHorizontally",
+    "androidx.compose.animation.slideOutHorizontally",
+    "androidx.compose.animation.core.tween",
+]
+for import_name in main_imports:
+    line = f"import {import_name}"
+    if line not in main_text:
+        main_text = main_text.replace(
+            "package com.birrflow.app\n",
+            "package com.birrflow.app\n\n" + line + "\n",
+            1
+        )
+old_transition = """                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "screens"
+            ) { target ->
+                CinematicPage(dir = if (target.isTab) -1 else 1) {
+"""
+new_transition = """                transitionSpec = {
+                    val movingForward = targetState.screen.ordinal >= initialState.screen.ordinal
+                    val enterOffset: (Int) -> Int = { width -> if (movingForward) width / 8 else -width / 8 }
+                    val exitOffset: (Int) -> Int = { width -> if (movingForward) -width / 8 else width / 8 }
+                    (
+                        fadeIn(tween(420)) +
+                            slideInHorizontally(animationSpec = tween(520), initialOffsetX = enterOffset) +
+                            scaleIn(initialScale = 0.965f, animationSpec = tween(520))
+                    ) togetherWith (
+                        fadeOut(tween(260)) +
+                            slideOutHorizontally(animationSpec = tween(420), targetOffsetX = exitOffset) +
+                            scaleOut(targetScale = 0.985f, animationSpec = tween(420))
+                    )
+                },
+                label = "screens"
+            ) { target ->
+                CinematicPage(dir = if (target.screen == Screen.HOME) -1 else 1) {
+"""
+if old_transition not in main_text:
+    raise SystemExit("Cinematic navigation transition anchor not found; refusing partial edit")
+main_text = main_text.replace(old_transition, new_transition, 1)
+main_activity.write_text(main_text)
+
+access = ROOT / "app/src/main/java/com/birrflow/app/ui/screens/AccountAccessScreen.kt"
+access_text = access.read_text()
+access_imports = [
+    "androidx.compose.animation.core.animateFloatAsState",
+    "androidx.compose.animation.core.spring",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.foundation.background",
+    "androidx.compose.foundation.border",
+    "androidx.compose.foundation.shape.CircleShape",
+    "androidx.compose.ui.graphics.Brush",
+    "androidx.compose.ui.graphics.graphicsLayer",
+    "androidx.compose.ui.res.painterResource",
+    "com.birrflow.app.R",
+]
+for import_name in access_imports:
+    line = f"import {import_name}"
+    if line not in access_text:
+        access_text = access_text.replace(
+            "package com.birrflow.app.ui.screens\n",
+            "package com.birrflow.app.ui.screens\n\n" + line + "\n",
+            1
+        )
+old_logo = """    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("🦁", modifier = Modifier.padding(top = 18.dp, bottom = 18.dp), style = Tx.display, color = c.income)
+"""
+new_logo = """    var error by remember { mutableStateOf<String?>(null) }
+    var introReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { introReady = true }
+    val logoRotation by animateFloatAsState(
+        targetValue = if (introReady) 0f else -72f,
+        animationSpec = tween(900),
+        label = "negus-logo-rotation"
+    )
+    val logoScale by animateFloatAsState(
+        targetValue = if (introReady) 1f else 0.72f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 180f),
+        label = "negus-logo-scale"
+    )
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .padding(top = 18.dp, bottom = 18.dp)
+                .size(112.dp)
+                .graphicsLayer {
+                    rotationY = if (c.isDark) logoRotation else logoRotation * 0.7f
+                    scaleX = logoScale
+                    scaleY = logoScale
+                    cameraDistance = 14f * density
+                }
+                .background(
+                    Brush.radialGradient(listOf(c.gold.copy(alpha = 0.28f), c.income.copy(alpha = 0.10f), androidx.compose.ui.graphics.Color.Transparent)),
+                    CircleShape
+                )
+                .border(1.dp, Brush.sweepGradient(listOf(c.gold, c.income, c.cyan, c.gold)), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.negus_launcher),
+                contentDescription = "NEGUS lion emblem",
+                modifier = Modifier.size(92.dp)
+            )
+        }
+"""
+if old_logo not in access_text:
+    raise SystemExit("Account access logo anchor not found; refusing partial edit")
+access_text = access_text.replace(old_logo, new_logo, 1)
+access.write_text(access_text)
