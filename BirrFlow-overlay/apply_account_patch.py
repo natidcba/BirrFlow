@@ -282,6 +282,7 @@ access_imports = [
     "androidx.compose.ui.graphics.graphicsLayer",
     "androidx.compose.ui.res.painterResource",
     "com.birrflow.app.R",
+    "com.birrflow.app.ui.theme.LocalCinematic",
 ]
 for import_name in access_imports:
     line = f"import {import_name}"
@@ -301,12 +302,12 @@ new_logo = """    var error by remember { mutableStateOf<String?>(null) }
     var introReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { introReady = true }
     val logoRotation by animateFloatAsState(
-        targetValue = if (introReady) 0f else -72f,
+        targetValue = if (introReady && cinematic) 0f else if (cinematic) -72f else 0f,
         animationSpec = tween(900),
         label = "negus-logo-rotation"
     )
     val logoScale by animateFloatAsState(
-        targetValue = if (introReady) 1f else 0.72f,
+        targetValue = if (introReady || !cinematic) 1f else 0.72f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 180f),
         label = "negus-logo-scale"
     )
@@ -318,7 +319,7 @@ new_logo = """    var error by remember { mutableStateOf<String?>(null) }
                 .padding(top = 18.dp, bottom = 18.dp)
                 .size(112.dp)
                 .graphicsLayer {
-                    rotationY = if (c.isDark) logoRotation else logoRotation * 0.7f
+                    rotationY = logoRotation
                     scaleX = logoScale
                     scaleY = logoScale
                     cameraDistance = 14f * density
