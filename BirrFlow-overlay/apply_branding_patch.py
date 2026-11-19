@@ -80,6 +80,7 @@ anydpi = RES / "mipmap-anydpi-v26"
 if anydpi.exists():
     foreground_name = f"{icon_name}_foreground"
     fg = im.resize((432,432), Image.Resampling.LANCZOS)
+    (RES / "mipmap-xxxhdpi").mkdir(parents=True, exist_ok=True)
     fg.save(RES / "mipmap-xxxhdpi" / f"{foreground_name}.png", optimize=True)
     (RES / "values").mkdir(exist_ok=True)
     colors = RES / "values" / "birrflow_brand_colors.xml"
