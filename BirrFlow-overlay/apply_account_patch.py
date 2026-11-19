@@ -282,7 +282,110 @@ shell_replacement = """        val s by vm.settings.collectAsState()
 if shell_anchor not in main_text:
     raise SystemExit("Shell motion preference anchor not found")
 main_text = main_text.replace(shell_anchor, shell_replacement, 1)
+# Repair the AnimatedContent call shape after the cinematic transition replacement.
+broken_transition = '''                label = "screens"
+                    when (target.screen) {'''
+fixed_transition = '''                label = "screens"
+            ) { target ->
+                CinematicPage(dir = if (target.screen == Screen.HOME) -1 else 1) {
+                    when (target.screen) {'''
+if broken_transition in main_text:
+    main_text = main_text.replace(broken_transition, fixed_transition, 1)
 main_activity.write_text(main_text)
+
+# A compact, animated creator badge on Home. The profile opens only when tapped.
+home = ROOT / "app/src/main/java/com/birrflow/app/ui/screens/HomeScreen.kt"
+home_text = home.read_text()
+home_imports = [
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.RepeatMode",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.ui.graphics.graphicsLayer",
+    "androidx.compose.ui.platform.LocalUriHandler",
+    "androidx.compose.material3.AlertDialog",
+    "androidx.compose.material3.TextButton",
+]
+for import_name in home_imports:
+    line = f"import {import_name}"
+    if line not in home_text:
+        home_text = home_text.replace(
+            "package com.birrflow.app.ui.screens\n",
+            "package com.birrflow.app.ui.screens\n\n" + line + "\n",
+            1
+        )
+state_anchor = """    val c = Bf.c
+    val hide = LocalHide.current
+"""
+state_replacement = """    val c = Bf.c
+    val hide = LocalHide.current
+    var showCreator by remember { mutableStateOf(false) }
+    val creatorMotion = rememberInfiniteTransition(label = "creator-badge")
+    val creatorFloat by creatorMotion.animateFloat(
+        initialValue = -2.5f, targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(tween(1150), repeatMode = RepeatMode.Reverse),
+        label = "creator-float"
+    )
+    val uriHandler = LocalUriHandler.current
+"""
+if state_anchor not in home_text:
+    raise SystemExit("Home creator state anchor not found")
+home_text = home_text.replace(state_anchor, state_replacement, 1)
+ui_anchor = """        item { LedgerSwitch(ledger, { vm.ledger = it }) }
+"""
+creator_ui = """        item {
+            GlassCard(
+                Modifier.fillMaxWidth().graphicsLayer { translationY = creatorFloat },
+                tilt = false, padding = 11.dp, onClick = { showCreator = true }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(c.income.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) { Text("✦", color = c.gold, fontSize = 19.sp) }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("A little about the creator", "ስለ ፈጣሪው ትንሽ"), style = Tx.bodyBold, color = c.text)
+                        Text("Natnael · Full-stack web developer", style = Tx.small, color = c.textDim)
+                    }
+                    Text("↗", style = Tx.h2, color = c.income)
+                }
+            }
+        }
+        if (showCreator) {
+            item {
+                AlertDialog(
+                    onDismissRequest = { showCreator = false },
+                    title = { Text("Built by Natnael", color = c.text) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Full-stack web developer", style = Tx.bodyBold, color = c.income)
+                            Text(
+                                "I build thoughtful digital experiences that turn useful ideas into simple, polished products. BirrFlow is one of those projects.",
+                                style = Tx.body, color = c.textDim
+                            )
+                            Text("Portfolio: Natnael-personal-portfolioo.vercel.app", style = Tx.small, color = c.cyan)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            uriHandler.openUri("https://Natnael-personal-portfolioo.vercel.app")
+                            showCreator = false
+                        }) { Text("Visit portfolio") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCreator = false }) { Text("Close") }
+                    }
+                )
+            }
+        }
+        item { LedgerSwitch(ledger, { vm.ledger = it }) }
+"""
+if ui_anchor not in home_text:
+    raise SystemExit("Home creator UI anchor not found")
+home_text = home_text.replace(ui_anchor, creator_ui, 1)
+home.write_text(home_text)
 
 access = ROOT / "app/src/main/java/com/birrflow/app/ui/screens/AccountAccessScreen.kt"
 access_text = access.read_text()
