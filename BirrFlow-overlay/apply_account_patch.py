@@ -188,8 +188,8 @@ for import_name in required_settings_imports:
     import_line = f"import {import_name}"
     if import_line not in settings_text:
         settings_text = settings_text.replace(
-            "package com.birrflow.app.ui.screens\\n",
-            "package com.birrflow.app.ui.screens\\n\\n" + import_line + "\\n",
+            "package com.birrflow.app.ui.screens\n",
+            "package com.birrflow.app.ui.screens\n\n" + import_line + "\n",
             1
         )
 settings_text = re.sub(r'(fun SettingsScreen\([^\n]*onLogout: \(\) -> Unit\) \{\n)', r'\1    val account by vm.account.collectAsStateWithLifecycle()\n', settings_text, count=1)
