@@ -91,7 +91,12 @@ for folder in dirs:
 anydpi = RES / "mipmap-anydpi-v26"
 if anydpi.exists():
     foreground_name = f"{icon_name}_foreground"
-    fg = im.resize((512,512), Image.Resampling.LANCZOS)
+    # Android adaptive icons mask the outer edges. Keep the complete square logo
+    # inside the safe area, with a matching dark background filling the mask.
+    fg = Image.new("RGBA", (512, 512), (5, 9, 10, 255))
+    safe_size = 368  # 72% of canvas: preserves the complete logo on Samsung masks
+    artwork = im.resize((safe_size, safe_size), Image.Resampling.LANCZOS)
+    fg.alpha_composite(artwork, ((512-safe_size)//2, (512-safe_size)//2))
     (RES / "mipmap-xxxhdpi").mkdir(parents=True, exist_ok=True)
     fg.save(RES / "mipmap-xxxhdpi" / f"{foreground_name}.png", optimize=True)
     (RES / "values").mkdir(exist_ok=True)
