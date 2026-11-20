@@ -115,9 +115,6 @@ private fun AdminHome(onLock: () -> Unit) {
     var savedDraft by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var activityFilter by remember { mutableStateOf("All") }
-    var biometricEnabled by remember { mutableStateOf(true) }
-    var notificationsEnabled by remember { mutableStateOf(true) }
-    var compactMode by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
 
     Scaffold(containerColor = Ink, bottomBar = {
@@ -139,10 +136,11 @@ private fun AdminHome(onLock: () -> Unit) {
                 IconButton(onClick = onLock) { Icon(Icons.Rounded.Lock, "Lock app", tint = Emerald) }
             }
             when (selected) {
-                "Overview" -> OverviewPage()
+                "Overview" -> OverviewPage(onNavigate = { selected = it })
                 "Users" -> UsersPage(search, { search = it })
                 "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
-                else -> SettingsPage(biometricEnabled, { biometricEnabled = it }, notificationsEnabled, { notificationsEnabled = it }, compactMode, { compactMode = it }, onLock, { showAbout = true })
+                "Announcements" -> AnnouncementsPage(announcement, { announcement = it }, savedDraft, { savedDraft = true })
+                else -> SettingsPage(onLock, { showAbout = true })
             }
         }
     }
@@ -156,7 +154,7 @@ private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun OverviewPage() {
+private fun OverviewPage(onNavigate: (String) -> Unit) {
     PageColumn {
         Text("PLATFORM SNAPSHOT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -174,7 +172,7 @@ private fun OverviewPage() {
         StatusRow("Audit logging", "Schema prepared", Emerald)
         SectionTitle("ADMIN SHORTCUTS")
         ModuleRow(Icons.Rounded.People, "User management", "Browse and manage registered accounts")
-        ModuleRow(Icons.Rounded.Campaign, "Announcements", "Draft platform-wide notices")
+        ModuleRow(Icons.Rounded.Campaign, "Announcements", "Draft platform-wide notices", onClick = { onNavigate("Announcements") })
         ModuleRow(Icons.Rounded.Policy, "Security & audit", "Review privileged access")
         Text("Live figures will appear only after verified backend integration. No sample figures are presented as real data.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
     }
@@ -226,21 +224,39 @@ private fun ActivityPage(filter: String, onFilter: (String) -> Unit) {
 }
 
 @Composable
-private fun SettingsPage(biometric: Boolean, onBiometric: (Boolean) -> Unit, notifications: Boolean, onNotifications: (Boolean) -> Unit,
-                         compact: Boolean, onCompact: (Boolean) -> Unit, onLock: () -> Unit, onAbout: () -> Unit) {
+private fun AnnouncementsPage(draft: String, onDraftChange: (String) -> Unit, saved: Boolean, onSave: () -> Unit) {
+    PageColumn {
+        Text("PLATFORM COMMUNICATION", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        OutlinedTextField(value = draft, onValueChange = onDraftChange, modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
+            placeholder = { Text("Write an announcement for BirrFlow users…") }, colors = fieldColors())
+        Button(onClick = onSave, enabled = draft.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
+            Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(8.dp)); Text("Save draft for this session")
+        }
+        if (saved) Text("Draft saved in this app session. It is not uploaded or published.", color = Emerald, fontSize = 12.sp)
+        SectionTitle("PUBLISHING")
+        StatusRow("Backend connection", "Not configured", Gold)
+        Text("Publishing is locked until the Supabase project is connected and your account is verified as an owner or admin. This prevents a local draft from being mistaken for a live announcement.", color = Muted, fontSize = 12.sp)
+        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Publish announcement — backend required")
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit) {
     PageColumn {
         SectionTitle("SECURITY")
-        SettingSwitch("Biometric lock", "Require device authentication to enter admin", biometric, onBiometric)
-        SettingSwitch("Security notifications", "Show important admin security alerts", notifications, onNotifications)
-        ModuleRow(Icons.Rounded.Key, "Admin access", "Admin roles must be assigned in the backend")
+        StatusRow("Biometric lock", "Always enabled", Emerald)
+        StatusRow("Screen-lock fallback", "Device PIN / password", Emerald)
+        ModuleRow(Icons.Rounded.Key, "Admin access", "Roles are enforced by the backend")
         ModuleRow(Icons.Rounded.Policy, "Privacy & permissions", "Financial records are not exposed to the admin client")
-        SectionTitle("PREFERENCES")
-        SettingSwitch("Compact dashboard", "Reduce spacing in admin screens", compact, onCompact)
+        SectionTitle("PREFERENCES & SUPPORT")
         ModuleRow(Icons.Rounded.Info, "About BirrFlow Admin", "Version 1.1 · NEGUS workspace", onClick = onAbout)
         Button(onClick = onLock, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Emerald)) {
             Icon(Icons.Rounded.Lock, null); Spacer(Modifier.width(8.dp)); Text("Lock admin app")
         }
-        Text("Settings toggles currently affect this session's interface only. Persistent account preferences will be stored after backend and secure preference integration.", color = Muted, fontSize = 11.sp)
+        Text("The biometric gate is mandatory. Persistent account preferences and notification delivery will be added with the connected backend.", color = Muted, fontSize = 11.sp)
     }
 }
 
