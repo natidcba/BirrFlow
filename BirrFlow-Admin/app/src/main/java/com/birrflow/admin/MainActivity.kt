@@ -97,7 +97,7 @@ private fun AdminHome() {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         MetricCard("Registered users", "—", "Awaiting backend", Icons.Rounded.People, Modifier.weight(1f))
-                        MetricCard("Active users", "—", "Awaiting backend", Icons.Rounded.PersonCheck, Modifier.weight(1f))
+                        MetricCard("Active users", "—", "Awaiting backend", Icons.Rounded.Person, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         MetricCard("Transactions", "—", "Private data protected", Icons.Rounded.ReceiptLong, Modifier.weight(1f))
