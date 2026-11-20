@@ -60,6 +60,12 @@ logo_path = Path(__file__).with_name("birrflow_icon_small.jpg")
 if not logo_path.exists():
     raise SystemExit(f"Official BirrFlow logo asset missing: {logo_path}")
 im = Image.open(logo_path).convert("RGBA")
+# Keep the complete wordmark inside Android's adaptive-icon safe area.
+# The canvas fills the launcher tile; only the artwork gets a small, centered inset.
+safe_canvas = Image.new("RGBA", (512, 512), (5, 9, 10, 255))
+safe_art = im.resize((420, 420), Image.Resampling.LANCZOS)
+safe_canvas.alpha_composite(safe_art, ((512 - 420) // 2, (512 - 420) // 2))
+im = safe_canvas
 
 manifest = ROOT / "AndroidManifest.xml"
 if not manifest.exists():
@@ -87,7 +93,7 @@ for folder in dirs:
         if (folder / f"{icon_name}_round.png").exists():
             im.resize((size,size), Image.Resampling.LANCZOS).save(folder / f"{icon_name}_round.png", optimize=True)
 
-# Android 8+ adaptive icon: use the same centered artwork with a black backing layer.
+# Android 8+ adaptive icon: artwork already includes a full-bleed black canvas.
 anydpi = RES / "mipmap-anydpi-v26"
 if anydpi.exists():
     foreground_name = f"{icon_name}_foreground"
