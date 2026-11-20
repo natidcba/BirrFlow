@@ -3,10 +3,13 @@ package com.birrflow.admin
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -14,136 +17,286 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 
 private val Ink = Color(0xFF080D0B)
 private val Panel = Color(0xFF111A16)
+private val Panel2 = Color(0xFF17251E)
 private val Emerald = Color(0xFF00D98B)
 private val Gold = Color(0xFFFFC857)
 private val Muted = Color(0xFF9BAAA2)
+private val Danger = Color(0xFFFF7777)
 
 class MainActivity : ComponentActivity() {
+    private var unlocked by mutableStateOf(false)
+    private var authMessage by mutableStateOf<String?>(null)
+    private lateinit var biometricPrompt: BiometricPrompt
+    private lateinit var promptInfo: BiometricPrompt.PromptInfo
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AdminTheme { AdminHome() } }
+        biometricPrompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    unlocked = true
+                    authMessage = null
+                }
+                override fun onAuthenticationError(code: Int, message: CharSequence) {
+                    authMessage = message.toString()
+                }
+                override fun onAuthenticationFailed() {
+                    authMessage = "Fingerprint not recognized. Try again."
+                }
+            })
+        promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock BirrFlow Admin")
+            .setSubtitle("Verify your identity to access the control center")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .build()
+        setContent { AdminTheme { if (unlocked) AdminHome(onLock = { unlocked = false; authenticate() }) else LockScreen(authMessage, ::authenticate) } }
+        authenticate()
+    }
+
+    private fun authenticate() {
+        val manager = BiometricManager.from(this)
+        val available = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        if (available == BiometricManager.BIOMETRIC_SUCCESS) {
+            biometricPrompt.authenticate(promptInfo)
+        } else {
+            authMessage = when (available) {
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "Set up a fingerprint or device screen lock in Android Settings first."
+                BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "This device has no supported biometric hardware. Set a secure screen lock."
+                BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "Biometric hardware is temporarily unavailable."
+                else -> "Device authentication is not available. Check your Android security settings."
+            }
+        }
     }
 }
 
 @Composable
 private fun AdminTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(
-        background = Ink, surface = Panel, primary = Emerald, secondary = Gold,
-        onBackground = Color.White, onSurface = Color.White
-    ), content = content)
+    MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Emerald, secondary = Gold), content = content)
 }
 
 @Composable
-private fun AdminHome() {
-    var selected by remember { mutableStateOf("Overview") }
-    Scaffold(containerColor = Ink, bottomBar = {
-        NavigationBar(containerColor = Panel, contentColor = Muted) {
-            listOf("Overview", "Users", "Activity", "Settings").forEach { item ->
-                NavigationBarItem(
-                    selected = selected == item,
-                    onClick = { selected = item },
-                    icon = { Icon(when(item) {
-                        "Users" -> Icons.Rounded.People
-                        "Activity" -> Icons.Rounded.Analytics
-                        "Settings" -> Icons.Rounded.Settings
-                        else -> Icons.Rounded.Dashboard
-                    }, contentDescription = item) },
-                    label = { Text(item) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Emerald, selectedTextColor = Emerald,
-                        indicatorColor = Emerald.copy(alpha = .12f),
-                        unselectedIconColor = Muted, unselectedTextColor = Muted
-                    )
-                )
+private fun LockScreen(message: String?, onUnlock: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Ink).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Rounded.Shield, null, tint = Emerald, modifier = Modifier.size(66.dp))
+        Spacer(Modifier.height(22.dp))
+        Text("NEGUS  •  ADMIN", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("BirrFlow Control", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Your admin workspace is protected.", color = Muted, fontSize = 14.sp)
+        Spacer(Modifier.height(28.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.Fingerprint, null, tint = Emerald, modifier = Modifier.size(58.dp))
+                Text("Verify it's you", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                Text("Use your fingerprint or device PIN", color = Muted, fontSize = 12.sp)
             }
         }
-    }) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().background(Ink).padding(padding),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        Text("NEGUS  •  ADMIN", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text("Control center", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                        Text("BirrFlow platform overview", color = Muted, fontSize = 13.sp)
-                    }
-                    Surface(shape = RoundedCornerShape(16.dp), color = Emerald.copy(alpha = .12f)) {
-                        Icon(Icons.Rounded.Shield, null, tint = Emerald, modifier = Modifier.padding(13.dp).size(28.dp))
-                    }
-                }
-            }
-            item {
-                Surface(color = Color(0xFF17251E), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Rounded.Lock, null, tint = Gold)
-                        Column {
-                            Text("Secure admin workspace", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("Backend connection required before live account data or admin actions are enabled.", color = Muted, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-            item { Text("PLATFORM SNAPSHOT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp) }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MetricCard("Registered users", "—", "Awaiting backend", Icons.Rounded.People, Modifier.weight(1f))
-                        MetricCard("Active users", "—", "Awaiting backend", Icons.Rounded.Person, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MetricCard("Transactions", "—", "Private data protected", Icons.Rounded.ReceiptLong, Modifier.weight(1f))
-                        MetricCard("Platform status", "Setup", "Initial foundation", Icons.Rounded.Verified, Modifier.weight(1f))
-                    }
-                }
-            }
-            item {
-                Text("ADMIN MODULES", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ModuleRow(Icons.Rounded.ManageAccounts, "User management", "Search accounts and manage access")
-                    ModuleRow(Icons.Rounded.Campaign, "Announcements", "Prepare platform-wide updates")
-                    ModuleRow(Icons.Rounded.Policy, "Audit & security", "Review privileged actions and access")
-                }
-            }
-            item {
-                Text("Preview foundation · Live features activate after secure backend setup.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
-            }
+        if (message != null) Text(message, color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
+        Button(onClick = onUnlock, modifier = Modifier.fillMaxWidth().padding(top = 22.dp), colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
+            Icon(Icons.Rounded.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Unlock admin")
         }
     }
 }
 
+private val tabs = listOf("Overview", "Users", "Activity", "Settings")
+
 @Composable
-private fun MetricCard(title: String, value: String, note: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
-    Surface(modifier, color = Panel, shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, null, tint = Emerald, modifier = Modifier.size(21.dp))
-            Text(value, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+private fun AdminHome(onLock: () -> Unit) {
+    var selected by remember { mutableStateOf("Overview") }
+    var announcement by remember { mutableStateOf("") }
+    var savedDraft by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    var activityFilter by remember { mutableStateOf("All") }
+    var biometricEnabled by remember { mutableStateOf(true) }
+    var notificationsEnabled by remember { mutableStateOf(true) }
+    var compactMode by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+
+    Scaffold(containerColor = Ink, bottomBar = {
+        NavigationBar(containerColor = Panel) {
+            tabs.forEach { item ->
+                NavigationBarItem(selected = selected == item, onClick = { selected = item },
+                    icon = { Icon(when(item) { "Users" -> Icons.Rounded.People; "Activity" -> Icons.Rounded.Analytics; "Settings" -> Icons.Rounded.Settings; else -> Icons.Rounded.Dashboard }, item) },
+                    label = { Text(item) },
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Emerald, selectedTextColor = Emerald, indicatorColor = Emerald.copy(alpha = .12f), unselectedIconColor = Muted, unselectedTextColor = Muted))
+            }
+        }
+    }) { padding ->
+        Column(Modifier.fillMaxSize().background(Ink).padding(padding)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("NEGUS  •  ADMIN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(selected, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                }
+                IconButton(onClick = onLock) { Icon(Icons.Rounded.Lock, "Lock app", tint = Emerald) }
+            }
+            when (selected) {
+                "Overview" -> OverviewPage()
+                "Users" -> UsersPage(search, { search = it })
+                "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
+                else -> SettingsPage(biometricEnabled, { biometricEnabled = it }, notificationsEnabled, { notificationsEnabled = it }, compactMode, { compactMode = it }, onLock, { showAbout = true })
+            }
+        }
+    }
+    if (showAbout) AlertDialog(onDismissRequest = { showAbout = false }, confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Close") } },
+        title = { Text("BirrFlow Admin") }, text = { Text("NEGUS Admin workspace. Live platform data and administrative actions become available after the shared backend is configured and the main app is migrated.") }, containerColor = Panel)
+}
+
+@Composable
+private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+}
+
+@Composable
+private fun OverviewPage() {
+    PageColumn {
+        Text("PLATFORM SNAPSHOT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard("Registered users", "—", "Backend not connected", Icons.Rounded.People, Modifier.weight(1f))
+            MetricCard("Active users", "—", "Backend not connected", Icons.Rounded.Person, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard("Transactions", "—", "No data fetched", Icons.Rounded.ReceiptLong, Modifier.weight(1f))
+            MetricCard("Platform health", "—", "Awaiting health check", Icons.Rounded.MonitorHeart, Modifier.weight(1f))
+        }
+        SectionTitle("SYSTEM STATUS")
+        StatusRow("Admin authentication", "Device biometrics", Emerald)
+        StatusRow("Shared database", "Not configured", Gold)
+        StatusRow("Main app sync", "Not connected", Gold)
+        StatusRow("Audit logging", "Schema prepared", Emerald)
+        SectionTitle("ADMIN SHORTCUTS")
+        ModuleRow(Icons.Rounded.People, "User management", "Browse and manage registered accounts")
+        ModuleRow(Icons.Rounded.Campaign, "Announcements", "Draft platform-wide notices")
+        ModuleRow(Icons.Rounded.Policy, "Security & audit", "Review privileged access")
+        Text("Live figures will appear only after verified backend integration. No sample figures are presented as real data.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
+    }
+}
+
+@Composable
+private fun UsersPage(search: String, onSearch: (String) -> Unit) {
+    PageColumn {
+        OutlinedTextField(value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text("Search by name, email or user ID") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            colors = fieldColors())
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.CloudOff, null, tint = Gold, modifier = Modifier.size(42.dp))
+                Text("User directory is not connected", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                Text("The current BirrFlow app stores accounts on individual devices. Connect the shared database and migrate accounts to load a real user list here.", color = Muted, fontSize = 12.sp)
+            }
+        }
+        SectionTitle("MANAGEMENT TOOLS")
+        ModuleRow(Icons.Rounded.ManageAccounts, "Account access", "Role-based actions will be enabled through secure server policies")
+        ModuleRow(Icons.Rounded.VerifiedUser, "Verification", "Review account verification status")
+        ModuleRow(Icons.Rounded.Block, "Restrictions", "Suspension actions require server-side authorization")
+    }
+}
+
+@Composable
+private fun ActivityPage(filter: String, onFilter: (String) -> Unit) {
+    PageColumn {
+        Text("PLATFORM EVENT LOG", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("All", "Security", "Accounts", "System").forEach {
+                FilterChip(selected = filter == it, onClick = { onFilter(it) }, label = { Text(it) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald.copy(alpha = .16f), selectedLabelColor = Emerald))
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Icon(Icons.Rounded.History, null, tint = Emerald, modifier = Modifier.size(30.dp))
+                Text("No activity records yet", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                Text("The audit table is defined in the backend migration. Events will show here after the backend is deployed and the app begins recording them.", color = Muted, fontSize = 12.sp)
+            }
+        }
+        SectionTitle("EVENT CATEGORIES")
+        StatusRow("Admin sign-ins", "Audit-ready", Emerald)
+        StatusRow("Account changes", "Awaiting backend", Gold)
+        StatusRow("Announcements", "Awaiting backend", Gold)
+        StatusRow("Security events", "Audit-ready", Emerald)
+    }
+}
+
+@Composable
+private fun SettingsPage(biometric: Boolean, onBiometric: (Boolean) -> Unit, notifications: Boolean, onNotifications: (Boolean) -> Unit,
+                         compact: Boolean, onCompact: (Boolean) -> Unit, onLock: () -> Unit, onAbout: () -> Unit) {
+    PageColumn {
+        SectionTitle("SECURITY")
+        SettingSwitch("Biometric lock", "Require device authentication to enter admin", biometric, onBiometric)
+        SettingSwitch("Security notifications", "Show important admin security alerts", notifications, onNotifications)
+        ModuleRow(Icons.Rounded.Key, "Admin access", "Admin roles must be assigned in the backend")
+        ModuleRow(Icons.Rounded.Policy, "Privacy & permissions", "Financial records are not exposed to the admin client")
+        SectionTitle("PREFERENCES")
+        SettingSwitch("Compact dashboard", "Reduce spacing in admin screens", compact, onCompact)
+        ModuleRow(Icons.Rounded.Info, "About BirrFlow Admin", "Version 1.1 · NEGUS workspace", onClick = onAbout)
+        Button(onClick = onLock, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Emerald)) {
+            Icon(Icons.Rounded.Lock, null); Spacer(Modifier.width(8.dp)); Text("Lock admin app")
+        }
+        Text("Settings toggles currently affect this session's interface only. Persistent account preferences will be stored after backend and secure preference integration.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, note: String, icon: ImageVector, modifier: Modifier = Modifier) {
+    Surface(modifier, color = Panel, shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Icon(icon, null, tint = Emerald, modifier = Modifier.size(20.dp))
+            Text(value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(note, color = Muted, fontSize = 10.sp)
         }
     }
 }
 
 @Composable
-private fun ModuleRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String) {
-    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-            Icon(icon, null, tint = Emerald, modifier = Modifier.size(23.dp))
+private fun SectionTitle(value: String) {
+    Text(value, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 5.dp))
+}
+
+@Composable
+private fun StatusRow(title: String, status: String, color: Color) {
+    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(13.dp)).padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 13.sp)
+        Text(status, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ModuleRow(icon: ImageVector, title: String, detail: String, onClick: (() -> Unit)? = null) {
+    Surface(onClick = { onClick?.invoke() }, color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null, tint = Emerald, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(detail, color = Muted, fontSize = 11.sp)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
         }
     }
 }
+
+@Composable
+private fun SettingSwitch(title: String, detail: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = Muted, fontSize = 11.sp)
+        }
+        Switch(checked, onCheckedChange = onChecked, colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Emerald))
+    }
+}
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = Emerald, unfocusedBorderColor = Muted.copy(alpha = .4f),
+    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+    focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted
+)
