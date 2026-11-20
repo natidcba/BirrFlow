@@ -156,7 +156,8 @@ private val tabs = listOf("Overview", "Users", "Activity", "Settings")
 @Composable
 private fun AdminHome(onLock: () -> Unit) {
     var selected by remember { mutableStateOf("Overview") }
-    var announcement by remember { mutableStateOf("") }
+    var announcementTitle by remember { mutableStateOf("") }
+    var announcementBody by remember { mutableStateOf("") }
     var savedDraft by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var activityFilter by remember { mutableStateOf("All") }
@@ -184,7 +185,7 @@ private fun AdminHome(onLock: () -> Unit) {
                 "Overview" -> OverviewPage(onNavigate = { selected = it })
                 "Users" -> UsersPage(search, { search = it })
                 "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
-                "Announcements" -> AnnouncementsPage(announcement, { announcement = it }, savedDraft, { savedDraft = true })
+                "Announcements" -> AnnouncementsPage(announcementTitle, { announcementTitle = it }, announcementBody, { announcementBody = it }, savedDraft, { savedDraft = true })
                 else -> SettingsPage(onLock, { showAbout = true })
             }
         }
@@ -227,7 +228,7 @@ private fun OverviewPage(onNavigate: (String) -> Unit) {
 private fun UsersPage(search: String, onSearch: (String) -> Unit) {
     PageColumn {
         OutlinedTextField(value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth(), singleLine = true,
-            placeholder = { Text("Search by name, email or user ID") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            placeholder = { Text("Search by display name") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             colors = fieldColors())
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -269,19 +270,21 @@ private fun ActivityPage(filter: String, onFilter: (String) -> Unit) {
 }
 
 @Composable
-private fun AnnouncementsPage(draft: String, onDraftChange: (String) -> Unit, saved: Boolean, onSave: () -> Unit) {
+private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, body: String, onBodyChange: (String) -> Unit, saved: Boolean, onSave: () -> Unit) {
     PageColumn {
         Text("PLATFORM COMMUNICATION", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        OutlinedTextField(value = draft, onValueChange = onDraftChange, modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
-            placeholder = { Text("Write an announcement for BirrFlow users…") }, colors = fieldColors())
-        Button(onClick = onSave, enabled = draft.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = title, onValueChange = onTitleChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Announcement title") }, colors = fieldColors())
+        OutlinedTextField(value = body, onValueChange = onBodyChange, modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
+            label = { Text("Message") }, placeholder = { Text("Write an update for BirrFlow users…") }, colors = fieldColors())
+        Button(onClick = onSave, enabled = title.isNotBlank() && body.isNotBlank(), modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
             Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(8.dp)); Text("Save draft for this session")
         }
         if (saved) Text("Draft saved in this app session. It is not uploaded or published.", color = Emerald, fontSize = 12.sp)
         SectionTitle("PUBLISHING")
         StatusRow("Backend connection", "Not configured", Gold)
-        Text("Publishing is locked until the Supabase project is connected and your account is verified as an owner or admin. This prevents a local draft from being mistaken for a live announcement.", color = Muted, fontSize = 12.sp)
+        Text("Publishing is locked until the Supabase project is connected and your account is verified as an owner or admin.", color = Muted, fontSize = 12.sp)
         OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Publish announcement — backend required")
         }
