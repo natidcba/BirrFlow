@@ -1,6 +1,9 @@
 package com.birrflow.admin
 
 import android.os.Bundle
+import android.os.Build
+import android.app.KeyguardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
@@ -47,24 +50,66 @@ class MainActivity : ComponentActivity() {
                     authMessage = null
                 }
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
-                    authMessage = message.toString()
+                    if (code == BiometricPrompt.ERROR_NEGATIVE_BUTTON && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                        requestDeviceCredential()
+                    } else {
+                        authMessage = message.toString()
+                    }
                 }
                 override fun onAuthenticationFailed() {
                     authMessage = "Fingerprint not recognized. Try again."
                 }
             })
-        promptInfo = BiometricPrompt.PromptInfo.Builder()
+        val promptBuilder = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock BirrFlow Admin")
             .setSubtitle("Verify your identity to access the control center")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        } else {
+            promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButtonText("Use device PIN")
+        }
+        promptInfo = promptBuilder.build()
         setContent { AdminTheme { if (unlocked) AdminHome(onLock = { unlocked = false; authenticate() }) else LockScreen(authMessage, ::authenticate) } }
         authenticate()
     }
 
+    private fun requestDeviceCredential() {
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (!keyguard.isDeviceSecure) {
+            authMessage = "Set a secure screen lock in Android Settings before using the admin app."
+            return
+        }
+        @Suppress("DEPRECATION")
+        val intent = keyguard.createConfirmDeviceCredentialIntent("Unlock BirrFlow Admin", "Confirm your device PIN or password")
+        if (intent != null) {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, 4102)
+        } else {
+            authMessage = "Device credential verification is unavailable."
+        }
+    }
+
+    @Deprecated("Handled for Android versions below 11")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 4102) {
+            if (resultCode == RESULT_OK) {
+                unlocked = true
+                authMessage = null
+            } else {
+                unlocked = false
+                authMessage = "Device verification was cancelled."
+            }
+        }
+    }
+
     private fun authenticate() {
         val manager = BiometricManager.from(this)
-        val available = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        val authenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        else BiometricManager.Authenticators.BIOMETRIC_STRONG
+        val available = manager.canAuthenticate(authenticators)
         if (available == BiometricManager.BIOMETRIC_SUCCESS) {
             biometricPrompt.authenticate(promptInfo)
         } else {
