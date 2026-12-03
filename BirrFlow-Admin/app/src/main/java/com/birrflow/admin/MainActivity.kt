@@ -255,11 +255,15 @@ private fun OverviewPage(metrics: Map<String, String>?, error: String?, onNaviga
         Text("PLATFORM SNAPSHOT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Registered users", metrics?.get("registered_users") ?: "—", metrics?.let { "Live cloud accounts" } ?: (error ?: "Loading backend…"), Icons.Rounded.People, Modifier.weight(1f))
-            MetricCard("Active devices", metrics?.get("active_installations_30d") ?: "—", "Seen in the last 30 days", Icons.Rounded.PhoneAndroid, Modifier.weight(1f))
+            MetricCard("Active users", metrics?.get("active_users") ?: "—", "Accounts not restricted", Icons.Rounded.Person, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Android devices", metrics?.get("android_installations") ?: "—", "Registered installations", Icons.Rounded.Android, Modifier.weight(1f))
             MetricCard("iOS devices", metrics?.get("ios_installations") ?: "—", "Registered installations", Icons.Rounded.PhoneIphone, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard("Transactions", metrics?.get("transactions_total") ?: "—", "Cloud ledger records", Icons.Rounded.ReceiptLong, Modifier.weight(1f))
+            MetricCard("Announcements", metrics?.get("published_announcements") ?: "—", "Published notices", Icons.Rounded.Campaign, Modifier.weight(1f))
         }
         SectionTitle("SYSTEM STATUS")
         StatusRow("Admin authentication", "Device biometrics", Emerald)
