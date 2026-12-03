@@ -148,7 +148,7 @@ private fun LockScreen(message: String?, onUnlock: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Ink).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Rounded.Shield, null, tint = Emerald, modifier = Modifier.size(66.dp))
         Spacer(Modifier.height(22.dp))
-        Text("NEGUS  •  ADMIN", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("BIRRFLOW  •  ADMIN", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("BirrFlow Control", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Your admin workspace is protected.", color = Muted, fontSize = 14.sp)
         Spacer(Modifier.height(28.dp))
@@ -203,7 +203,7 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
         Column(Modifier.fillMaxSize().background(Ink).padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("NEGUS  •  ADMIN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("BIRRFLOW  •  ADMIN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Text(selected, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                     Text("${session.role.uppercase()} ACCESS", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
                 }
@@ -240,7 +240,7 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
         }
     }
     if (showAbout) AlertDialog(onDismissRequest = { showAbout = false }, confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Close") } },
-        title = { Text("BirrFlow Admin") }, text = { Text("NEGUS Admin workspace. Live platform data and administrative actions become available after the shared backend is configured and the main app is migrated.") }, containerColor = Panel)
+        title = { Text("BirrFlow Admin") }, text = { Text("BirrFlow Admin workspace. This is the private control app for the BirrFlow Android and iOS clients.") }, containerColor = Panel)
 }
 
 @Composable
@@ -419,7 +419,7 @@ private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit, onSignOut: () 
         ModuleRow(Icons.Rounded.Key, "Admin access", "Roles are enforced by the backend")
         ModuleRow(Icons.Rounded.Policy, "Privacy & permissions", "Financial records are not exposed to the admin client")
         SectionTitle("PREFERENCES & SUPPORT")
-        ModuleRow(Icons.Rounded.Info, "About BirrFlow Admin", "Version 1.1 · NEGUS workspace", onClick = onAbout)
+        ModuleRow(Icons.Rounded.Info, "About BirrFlow Admin", "Version 1.2 · BirrFlow Control Center", onClick = onAbout)
         Button(onClick = onLock, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Emerald)) {
             Icon(Icons.Rounded.Lock, null); Spacer(Modifier.width(8.dp)); Text("Lock admin app")
         }
