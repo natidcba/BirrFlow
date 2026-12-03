@@ -231,6 +231,65 @@ object SupabaseAdminApi {
         })
     }
 
+
+    fun saveRelease(
+        session: AdminSession, platform: String, version: String, buildNumber: Int,
+        minimumVersion: String, notes: String, storeUrl: String, callback: (Result<String>) -> Unit
+    ) {
+        val payload = JSONObject()
+            .put("p_platform", platform).put("p_version", version.trim())
+            .put("p_build_number", buildNumber).put("p_channel", "production")
+            .put("p_status", "draft").put("p_minimum_version", minimumVersion.ifBlank { JSONObject.NULL })
+            .put("p_recommended_version", version.trim()).put("p_rollout_percentage", 0)
+            .put("p_release_notes", notes).put("p_store_url", storeUrl.ifBlank { JSONObject.NULL })
+        rpc(session, "admin_save_release", payload, callback)
+    }
+
+    fun upsertRemoteConfig(
+        session: AdminSession, key: String, platform: String, valueJson: String, enabled: Boolean,
+        callback: (Result<String>) -> Unit
+    ) {
+        val value = runCatching { JSONObject(valueJson) }.getOrElse {
+            deliver(callback, Result.failure(IllegalArgumentException("Config value must be a valid JSON object.")))
+            return
+        }
+        val payload = JSONObject().put("p_key", key.trim()).put("p_platform", platform)
+            .put("p_value", value).put("p_enabled", enabled)
+        rpc(session, "admin_upsert_remote_config", payload, callback)
+    }
+
+    fun saveCampaignDraft(
+        session: AdminSession, title: String, creativeUrl: String, destinationUrl: String,
+        platform: String, callback: (Result<String>) -> Unit
+    ) {
+        val payload = JSONObject()
+            .put("p_title", title.trim()).put("p_creative_url", creativeUrl.trim())
+            .put("p_destination_url", destinationUrl.trim()).put("p_platform", platform)
+            .put("p_target_language", JSONObject.NULL).put("p_minimum_app_version", JSONObject.NULL)
+            .put("p_frequency_cap", 3).put("p_status", "draft")
+            .put("p_starts_at", JSONObject.NULL).put("p_ends_at", JSONObject.NULL)
+        rpc(session, "admin_save_campaign", payload, callback)
+    }
+
+    private fun rpc(
+        session: AdminSession, function: String, payload: JSONObject, callback: (Result<String>) -> Unit
+    ) {
+        val request = Request.Builder().url("$BASE_URL/rest/v1/rpc/$function")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer ${session.accessToken}")
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                    else deliver(callback, Result.success("Saved: ${raw.trim('"')}"))
+                }
+            }
+        })
+    }
+
     private fun errorMessage(raw: String, code: Int): String {
         val detail = runCatching {
             val obj = JSONObject(raw)
