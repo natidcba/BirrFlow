@@ -38,8 +38,11 @@ Applied migration sources are stored in `supabase/migrations/`:
 2. `20261203173312_platform_control_and_security_hardening.sql`
 3. `20261203173412_rls_policy_and_rpc_hardening.sql`
 4. `20261203173444_profile_privilege_cleanup.sql`
+5. `20261203174009_consumer_financial_schema.sql`
+6. `20261203174022_financial_schema_trigger_fix_and_default_categories.sql`
+7. `20261203174200_release_campaign_activation_guard.sql`
 
-The schema includes profiles, staff roles, audit logs, platform/device registrations, app release inventory, remote configuration, announcements, campaigns and client-reported events. Every public table has RLS enabled. Admin mutations run through role-checked RPCs and are audited.
+The schema includes profiles, staff roles, audit logs, platform/device registrations, app release inventory, remote configuration, announcements, campaigns, transactions, categories, budgets, merchant rules, goals and cloud preferences. All 17 public tables have RLS enabled. The 16 standard Android categories are seeded. Admin mutations run through role-checked RPCs and are audited.
 
 ## First owner account
 
