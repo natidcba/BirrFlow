@@ -211,7 +211,7 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
             }
             when (selected) {
                 "Overview" -> OverviewPage(metrics, metricsError, onNavigate = { selected = it })
-                "Users" -> UsersPage(search, { search = it })
+                "Users" -> UsersPage(session, search, { search = it })
                 "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
                 "Announcements" -> AnnouncementsPage(
                     title = announcementTitle,
@@ -275,22 +275,81 @@ private fun OverviewPage(metrics: Map<String, String>?, error: String?, onNaviga
 }
 
 @Composable
-private fun UsersPage(search: String, onSearch: (String) -> Unit) {
+private fun UsersPage(session: AdminSession, search: String, onSearch: (String) -> Unit) {
+    var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var actionMessage by remember { mutableStateOf<String?>(null) }
+    val canManage = session.role == "owner" || session.role == "admin"
+
+    fun loadUsers() {
+        loading = true
+        SupabaseAdminApi.fetchUsers(session, search) { result ->
+            loading = false
+            result.onSuccess { users = it; error = null }
+                .onFailure { error = it.message ?: "Could not load the user directory." }
+        }
+    }
+
+    LaunchedEffect(session.accessToken, search) { loadUsers() }
+
     PageColumn {
         OutlinedTextField(value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth(), singleLine = true,
             placeholder = { Text("Search by display name") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             colors = fieldColors())
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Rounded.CloudOff, null, tint = Gold, modifier = Modifier.size(42.dp))
-                Text("User directory is not connected", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-                Text("The current BirrFlow app stores accounts on individual devices. Connect the shared database and migrate accounts to load a real user list here.", color = Muted, fontSize = 12.sp)
+        if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Emerald)
+        if (error != null) Text(error!!, color = Gold, fontSize = 12.sp)
+        if (actionMessage != null) Text(actionMessage!!, color = Emerald, fontSize = 12.sp)
+        if (!loading && users.isEmpty() && error == null) {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.People, null, tint = Muted, modifier = Modifier.size(38.dp))
+                    Text("No matching accounts", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                    Text("Only accounts registered through BirrFlow cloud authentication appear here.", color = Muted, fontSize = 12.sp)
+                }
             }
         }
-        SectionTitle("MANAGEMENT TOOLS")
-        ModuleRow(Icons.Rounded.ManageAccounts, "Account access", "Role-based actions will be enabled through secure server policies")
-        ModuleRow(Icons.Rounded.VerifiedUser, "Verification", "Review account verification status")
-        ModuleRow(Icons.Rounded.Block, "Restrictions", "Suspension actions require server-side authorization")
+        users.forEach { user ->
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(user.displayName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Created ${user.createdAt.take(10)}", color = Muted, fontSize = 10.sp)
+                        }
+                        Text(user.accountStatus.uppercase(), color = when(user.accountStatus) {
+                            "active" -> Emerald
+                            "suspended" -> Danger
+                            else -> Gold
+                        }, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Account ID: ${user.id}", color = Muted, fontSize = 9.sp)
+                    if (canManage) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = {
+                                SupabaseAdminApi.setUserStatus(session, user.id, "active") { result ->
+                                    result.onSuccess { actionMessage = "Account reactivated."; loadUsers() }
+                                        .onFailure { actionMessage = it.message ?: "Action failed." }
+                                }
+                            }) { Text("Activate") }
+                            TextButton(onClick = {
+                                SupabaseAdminApi.setUserStatus(session, user.id, "restricted") { result ->
+                                    result.onSuccess { actionMessage = "Account restricted."; loadUsers() }
+                                        .onFailure { actionMessage = it.message ?: "Action failed." }
+                                }
+                            }) { Text("Restrict", color = Gold) }
+                            TextButton(onClick = {
+                                SupabaseAdminApi.setUserStatus(session, user.id, "suspended") { result ->
+                                    result.onSuccess { actionMessage = "Account suspended."; loadUsers() }
+                                        .onFailure { actionMessage = it.message ?: "Action failed." }
+                                }
+                            }) { Text("Suspend", color = Danger) }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Actions are checked by the backend and written to the audit log. Private transaction descriptions are not shown here.", color = Muted, fontSize = 11.sp)
     }
 }
 
