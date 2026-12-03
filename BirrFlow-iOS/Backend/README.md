@@ -1,6 +1,6 @@
 # BirrFlow Supabase Backend
 
-This project is the dedicated backend for BirrFlow. It is separate from NEGUS Digital.
+This is the dedicated backend for BirrFlow and is separate from NEGUS Digital.
 
 - Project name: BirrFlow
 - Project ref: wfrznthoiuwtdsrujohq
@@ -15,21 +15,34 @@ Use the Supabase **publishable** key for iOS and Android clients. Never put a se
 Publishable key:
 `sb_publishable_fxt8-6JffUpNvUY0IJhGYw_tPb3wYaW`
 
-## Data model and migration status
+## Deployed database foundation
 
-The new project is currently empty. Do not connect production clients yet.
+The following migrations have been applied to the dedicated project and their SQL sources are stored in `BirrFlow-Admin/supabase/migrations/`:
 
-Before creating tables, map the Android Room entities and migration behavior from the existing Android source. Then implement the shared schema with row-level security so each signed-in user can access only their own records.
+1. `20261203173203_birrflow_admin_foundation.sql` — profiles, staff roles, announcements, audit logs, role checks and initial admin RPCs.
+2. `20261203173312_platform_control_and_security_hardening.sql` — Android/iOS device registrations, release inventory, remote configuration, campaigns and client event tables.
+3. `20261203173412_rls_policy_and_rpc_hardening.sql` — consolidated row policies, platform targeting checks and function grants.
+4. `20261203173444_profile_privilege_cleanup.sql` — removes unnecessary profile write privileges.
 
-The Android app currently has local profile/database behavior. A safe migration must preserve existing local data and must not silently replace the current sign-in flow. Authentication and PIN handling need an explicit migration design; never store a raw PIN in the database.
+All current tables have RLS enabled. The database has no production users or financial ledger data yet. Admin RPCs are protected by role checks; the Supabase security advisor still flags authenticated access to SECURITY DEFINER RPCs because these endpoints are intentionally callable by signed-in staff and enforce owner/admin checks internally. Those findings must be rechecked after the final server/API design.
 
-## Platform parity notes
+## Authentication and data migration
+
+The Android app currently stores local profiles and uses a six-digit local PIN. That PIN hash is not a cloud password and must not be uploaded or reused as a Supabase Auth credential.
+
+The next implementation step is to connect Supabase Auth to the Admin app and consumer clients. Existing Android Room entities and migration behavior must be inventoried before financial tables are designed. Preserve local records and only enable sync after ownership, duplicate handling, offline queueing and conflict resolution are tested.
+
+## Platform control
+
+- Android and iOS share the same cloud identity and per-user financial data.
+- Admin release records, minimum/recommended versions, platform-targeted announcements, remote configuration and campaign records are now represented in the database.
+- Native binary updates still require signed releases distributed through Google Play / an authorized Android channel or Apple App Store / TestFlight. Admin database changes cannot silently replace native code.
+- Campaign delivery and metrics remain inactive until an approved ad-serving provider, user consent/opt-out handling, frequency enforcement and real client event reporting are implemented.
+- Push delivery remains inactive until an actual push provider and platform credentials are configured.
+
+## Privacy and platform differences
 
 - Android and iOS must use the same authenticated user identity and shared financial records.
-- Keep offline/local behavior where practical and define conflict handling before enabling sync.
-- iOS cannot read the entire SMS inbox like Android. Provide manual entry and user-initiated import paths where supported; do not promise automatic inbox scanning on iOS.
-- Enable RLS on every exposed table and test cross-user isolation before production use.
-
-## Current state
-
-Backend project created and verified healthy. No tables, policies, migrations, or production data have been added yet.
+- iOS cannot read the entire SMS inbox like Android. Use manual entry and user-initiated import paths where supported; do not promise automatic inbox scanning on iOS.
+- Never expose financial transaction descriptions to the admin dashboard by default. Start with aggregate metrics and audited access.
+- Never expose the service-role/secret key in either mobile app or GitHub.
