@@ -21,6 +21,13 @@ data class AdminSession(
     val role: String
 )
 
+data class AdminUser(
+    val id: String,
+    val displayName: String,
+    val accountStatus: String,
+    val createdAt: String
+)
+
 object SupabaseAdminApi {
     private const val BASE_URL = "https://wfrznthoiuwtdsrujohq.supabase.co"
     private const val PUBLISHABLE_KEY = "sb_publishable_fxt8-6JffUpNvUY0IJhGYw_tPb3wYaW"
@@ -167,6 +174,58 @@ object SupabaseAdminApi {
                     val raw = it.body?.string().orEmpty()
                     if (!it.isSuccessful) deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
                     else deliver(callback, Result.success("Published announcement: ${raw.trim('"')}"))
+                }
+            }
+        })
+    }
+
+
+    fun fetchUsers(session: AdminSession, search: String, callback: (Result<List<AdminUser>>) -> Unit) {
+        val payload = JSONObject().put("p_search", search).put("p_limit", 50).put("p_offset", 0)
+        val request = Request.Builder().url("$BASE_URL/rest/v1/rpc/admin_list_users")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer ${session.accessToken}")
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) {
+                        deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                    } else {
+                        val users = runCatching {
+                            val array = JSONArray(raw)
+                            (0 until array.length()).mapNotNull { index ->
+                                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                                AdminUser(
+                                    id = item.optString("id"),
+                                    displayName = item.optString("display_name").ifBlank { "Unnamed account" },
+                                    accountStatus = item.optString("account_status"),
+                                    createdAt = item.optString("created_at")
+                                )
+                            }
+                        }.getOrElse { emptyList() }
+                        deliver(callback, Result.success(users))
+                    }
+                }
+            }
+        })
+    }
+
+    fun setUserStatus(session: AdminSession, userId: String, status: String, callback: (Result<Unit>) -> Unit) {
+        val payload = JSONObject().put("p_user_id", userId).put("p_status", status)
+        val request = Request.Builder().url("$BASE_URL/rest/v1/rpc/admin_set_user_status")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer ${session.accessToken}")
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                    else deliver(callback, Result.success(Unit))
                 }
             }
         })
