@@ -177,6 +177,15 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
     var search by remember { mutableStateOf("") }
     var activityFilter by remember { mutableStateOf("All") }
     var showAbout by remember { mutableStateOf(false) }
+    var metrics by remember { mutableStateOf<Map<String, String>?>(null) }
+    var metricsError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(session.accessToken) {
+        SupabaseAdminApi.fetchOverview(session) { result ->
+            result.onSuccess { metrics = it; metricsError = null }
+                .onFailure { metricsError = it.message ?: "Could not load platform metrics." }
+        }
+    }
 
     Scaffold(containerColor = Ink, bottomBar = {
         NavigationBar(containerColor = Panel) {
@@ -198,7 +207,7 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
                 IconButton(onClick = onLock) { Icon(Icons.Rounded.Lock, "Lock app", tint = Emerald) }
             }
             when (selected) {
-                "Overview" -> OverviewPage(onNavigate = { selected = it })
+                "Overview" -> OverviewPage(metrics, metricsError, onNavigate = { selected = it })
                 "Users" -> UsersPage(search, { search = it })
                 "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
                 "Announcements" -> AnnouncementsPage(announcementTitle, { announcementTitle = it }, announcementBody, { announcementBody = it }, savedDraft, { savedDraft = true })
@@ -216,27 +225,28 @@ private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun OverviewPage(onNavigate: (String) -> Unit) {
+private fun OverviewPage(metrics: Map<String, String>?, error: String?, onNavigate: (String) -> Unit) {
     PageColumn {
         Text("PLATFORM SNAPSHOT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard("Registered users", "—", "Backend not connected", Icons.Rounded.People, Modifier.weight(1f))
-            MetricCard("Active users", "—", "Backend not connected", Icons.Rounded.Person, Modifier.weight(1f))
+            MetricCard("Registered users", metrics?.get("registered_users") ?: "—", metrics?.let { "Live cloud accounts" } ?: (error ?: "Loading backend…"), Icons.Rounded.People, Modifier.weight(1f))
+            MetricCard("Active devices", metrics?.get("active_installations_30d") ?: "—", "Seen in the last 30 days", Icons.Rounded.PhoneAndroid, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard("Transactions", "—", "No data fetched", Icons.Rounded.ReceiptLong, Modifier.weight(1f))
-            MetricCard("Platform health", "—", "Awaiting health check", Icons.Rounded.MonitorHeart, Modifier.weight(1f))
+            MetricCard("Android devices", metrics?.get("android_installations") ?: "—", "Registered installations", Icons.Rounded.Android, Modifier.weight(1f))
+            MetricCard("iOS devices", metrics?.get("ios_installations") ?: "—", "Registered installations", Icons.Rounded.PhoneIphone, Modifier.weight(1f))
         }
         SectionTitle("SYSTEM STATUS")
         StatusRow("Admin authentication", "Device biometrics", Emerald)
-        StatusRow("Shared database", "Not configured", Gold)
-        StatusRow("Main app sync", "Not connected", Gold)
-        StatusRow("Audit logging", "Schema prepared", Emerald)
+        StatusRow("Shared database", if (metrics != null) "Connected" else "Unavailable", if (metrics != null) Emerald else Gold)
+        StatusRow("Consumer app sync", "Awaiting Android/iOS clients", Gold)
+        StatusRow("Audit logging", "Enabled", Emerald)
+        if (metricsError != null) Text(metricsError, color = Gold, fontSize = 11.sp)
         SectionTitle("ADMIN SHORTCUTS")
         ModuleRow(Icons.Rounded.People, "User management", "Browse and manage registered accounts")
         ModuleRow(Icons.Rounded.Campaign, "Announcements", "Draft platform-wide notices", onClick = { onNavigate("Announcements") })
         ModuleRow(Icons.Rounded.Policy, "Security & audit", "Review privileged access")
-        Text("Live figures will appear only after verified backend integration. No sample figures are presented as real data.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
+        Text("Metrics are fetched from the BirrFlow Supabase project. Financial totals remain unavailable until the consumer ledger is migrated and verified.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
     }
 }
 
