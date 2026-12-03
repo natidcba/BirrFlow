@@ -1,0 +1,186 @@
+package com.birrflow.admin
+
+import android.os.Handler
+import android.os.Looper
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+data class AdminSession(
+    val accessToken: String,
+    val userId: String,
+    val email: String,
+    val role: String
+)
+
+object SupabaseAdminApi {
+    private const val BASE_URL = "https://wfrznthoiuwtdsrujohq.supabase.co"
+    private const val PUBLISHABLE_KEY = "sb_publishable_fxt8-6JffUpNvUY0IJhGYw_tPb3wYaW"
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+    private val main = Handler(Looper.getMainLooper())
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
+        .build()
+
+    fun signUp(email: String, password: String, callback: (Result<String>) -> Unit) {
+        val body = JSONObject().put("email", email.trim()).put("password", password)
+            .toString().toRequestBody(jsonType)
+        val request = Request.Builder().url("$BASE_URL/auth/v1/signup")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Content-Type", "application/json")
+            .post(body).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) {
+                        deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                    } else {
+                        val message = runCatching {
+                            val data = JSONObject(raw)
+                            if (data.optString("access_token").isNotBlank()) {
+                                "Account created. You can now sign in."
+                            } else {
+                                "Account created. Check your email if confirmation is enabled, then sign in."
+                            }
+                        }.getOrDefault("Account created. Sign in to continue.")
+                        deliver(callback, Result.success(message))
+                    }
+                }
+            }
+        })
+    }
+
+    fun signIn(email: String, password: String, callback: (Result<AdminSession>) -> Unit) {
+        val body = JSONObject().put("email", email.trim()).put("password", password)
+            .toString().toRequestBody(jsonType)
+        val request = Request.Builder().url("$BASE_URL/auth/v1/token?grant_type=password")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Content-Type", "application/json")
+            .post(body).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) {
+                        deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                        return
+                    }
+                    val data = runCatching { JSONObject(raw) }.getOrElse {
+                        deliver(callback, Result.failure(IllegalStateException("The authentication response was invalid.")))
+                        return
+                    }
+                    val token = data.optString("access_token")
+                    val user = data.optJSONObject("user")
+                    val userId = user?.optString("id").orEmpty()
+                    if (token.isBlank() || userId.isBlank()) {
+                        deliver(callback, Result.failure(IllegalStateException("Sign-in did not return a valid session.")))
+                        return
+                    }
+                    verifyAdminRole(token, userId, email.trim(), callback)
+                }
+            }
+        })
+    }
+
+    private fun verifyAdminRole(token: String, userId: String, email: String, callback: (Result<AdminSession>) -> Unit) {
+        val request = Request.Builder()
+            .url("$BASE_URL/rest/v1/admin_roles?select=role&user_id=eq.$userId")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer $token")
+            .get().build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) {
+                        deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                        return
+                    }
+                    val role = runCatching { JSONArray(raw).optJSONObject(0)?.optString("role").orEmpty() }.getOrDefault("")
+                    if (role !in setOf("owner", "admin", "support", "analyst")) {
+                        deliver(callback, Result.failure(IllegalAccessException("This account does not have BirrFlow Admin access yet.")))
+                    } else {
+                        deliver(callback, Result.success(AdminSession(token, userId, email, role)))
+                    }
+                }
+            }
+        })
+    }
+
+    fun fetchOverview(session: AdminSession, callback: (Result<Map<String, String>>) -> Unit) {
+        val request = Request.Builder().url("$BASE_URL/rest/v1/rpc/admin_platform_overview")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer ${session.accessToken}")
+            .post("{}".toRequestBody(jsonType)).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) {
+                        deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                    } else {
+                        val values = runCatching {
+                            val obj = JSONObject(raw)
+                            obj.keys().asSequence().associateWith { key -> obj.optString(key, "—") }
+                        }.getOrElse { emptyMap() }
+                        deliver(callback, Result.success(values))
+                    }
+                }
+            }
+        })
+    }
+
+    fun publishAnnouncement(
+        session: AdminSession,
+        title: String,
+        bodyText: String,
+        platform: String,
+        callback: (Result<String>) -> Unit
+    ) {
+        val payload = JSONObject()
+            .put("p_title", title.trim())
+            .put("p_body", bodyText.trim())
+            .put("p_platform", platform)
+        val request = Request.Builder().url("$BASE_URL/rest/v1/rpc/admin_publish_announcement")
+            .addHeader("apikey", PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer ${session.accessToken}")
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = deliver(callback, Result.failure(e))
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val raw = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) deliver(callback, Result.failure(IllegalStateException(errorMessage(raw, it.code))))
+                    else deliver(callback, Result.success("Published announcement: ${raw.trim('"')}"))
+                }
+            }
+        })
+    }
+
+    private fun errorMessage(raw: String, code: Int): String {
+        val detail = runCatching {
+            val obj = JSONObject(raw)
+            obj.optString("message").ifBlank { obj.optString("msg") }.ifBlank { obj.optString("error_description") }
+        }.getOrDefault("")
+        return detail.ifBlank { "Request failed ($code). Please try again." }
+    }
+
+    private fun <T> deliver(callback: (Result<T>) -> Unit, result: Result<T>) {
+        main.post { callback(result) }
+    }
+}
