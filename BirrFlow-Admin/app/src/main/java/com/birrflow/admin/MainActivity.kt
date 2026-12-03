@@ -179,6 +179,9 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
     var showAbout by remember { mutableStateOf(false) }
     var metrics by remember { mutableStateOf<Map<String, String>?>(null) }
     var metricsError by remember { mutableStateOf<String?>(null) }
+    var platformTarget by remember { mutableStateOf("both") }
+    var publishing by remember { mutableStateOf(false) }
+    var publishStatus by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(session.accessToken) {
         SupabaseAdminApi.fetchOverview(session) { result ->
@@ -210,7 +213,28 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
                 "Overview" -> OverviewPage(metrics, metricsError, onNavigate = { selected = it })
                 "Users" -> UsersPage(search, { search = it })
                 "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
-                "Announcements" -> AnnouncementsPage(announcementTitle, { announcementTitle = it }, announcementBody, { announcementBody = it }, savedDraft, { savedDraft = true })
+                "Announcements" -> AnnouncementsPage(
+                    title = announcementTitle,
+                    onTitleChange = { announcementTitle = it },
+                    body = announcementBody,
+                    onBodyChange = { announcementBody = it },
+                    saved = savedDraft,
+                    onSave = { savedDraft = true },
+                    platformTarget = platformTarget,
+                    onPlatformTarget = { platformTarget = it; publishStatus = null },
+                    publishing = publishing,
+                    publishStatus = publishStatus,
+                    canPublish = session.role == "owner" || session.role == "admin",
+                    onPublish = {
+                        publishing = true
+                        publishStatus = null
+                        SupabaseAdminApi.publishAnnouncement(session, announcementTitle, announcementBody, platformTarget) { result ->
+                            publishing = false
+                            result.onSuccess { publishStatus = it; announcementTitle = ""; announcementBody = ""; savedDraft = false }
+                                .onFailure { publishStatus = it.message ?: "Publishing failed." }
+                        }
+                    }
+                )
                 else -> SettingsPage(onLock, { showAbout = true })
             }
         }
@@ -296,7 +320,7 @@ private fun ActivityPage(filter: String, onFilter: (String) -> Unit) {
 }
 
 @Composable
-private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, body: String, onBodyChange: (String) -> Unit, saved: Boolean, onSave: () -> Unit) {
+private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, body: String, onBodyChange: (String) -> Unit, saved: Boolean, onSave: () -> Unit, platformTarget: String, onPlatformTarget: (String) -> Unit, publishing: Boolean, publishStatus: String?, canPublish: Boolean, onPublish: () -> Unit) {
     PageColumn {
         Text("PLATFORM COMMUNICATION", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         OutlinedTextField(value = title, onValueChange = onTitleChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -308,12 +332,22 @@ private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, bo
             Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(8.dp)); Text("Save draft for this session")
         }
         if (saved) Text("Draft saved in this app session. It is not uploaded or published.", color = Emerald, fontSize = 12.sp)
-        SectionTitle("PUBLISHING")
-        StatusRow("Backend connection", "Not configured", Gold)
-        Text("Publishing is locked until the Supabase project is connected and your account is verified as an owner or admin.", color = Muted, fontSize = 12.sp)
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Publish announcement — backend required")
+        SectionTitle("TARGET PLATFORMS")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("both" to "Both", "android" to "Android", "ios" to "iOS").forEach { (value, label) ->
+                FilterChip(selected = platformTarget == value, onClick = { onPlatformTarget(value) }, label = { Text(label) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald.copy(alpha = .16f), selectedLabelColor = Emerald))
+            }
         }
+        SectionTitle("PUBLISHING")
+        StatusRow("Backend connection", "Supabase connected", Emerald)
+        Text("Publishing is restricted to owner/admin accounts. The server checks permissions and records an audit event.", color = Muted, fontSize = 12.sp)
+        Button(onClick = onPublish, enabled = canPublish && !publishing && title.isNotBlank() && body.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
+            if (publishing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            else { Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Publish announcement") }
+        }
+        if (publishStatus != null) Text(publishStatus, color = if (publishStatus.startsWith("Published")) Emerald else Gold, fontSize = 12.sp)
     }
 }
 
