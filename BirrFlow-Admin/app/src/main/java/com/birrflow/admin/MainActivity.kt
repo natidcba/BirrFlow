@@ -213,6 +213,7 @@ private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -
                 "Overview" -> OverviewPage(metrics, metricsError, onNavigate = { selected = it })
                 "Users" -> UsersPage(session, search, { search = it })
                 "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
+                "Operations" -> PlatformOperationsPage(session)
                 "Announcements" -> AnnouncementsPage(
                     title = announcementTitle,
                     onTitleChange = { announcementTitle = it },
@@ -268,7 +269,8 @@ private fun OverviewPage(metrics: Map<String, String>?, error: String?, onNaviga
         if (metricsError != null) Text(metricsError, color = Gold, fontSize = 11.sp)
         SectionTitle("ADMIN SHORTCUTS")
         ModuleRow(Icons.Rounded.People, "User management", "Browse and manage registered accounts")
-        ModuleRow(Icons.Rounded.Campaign, "Announcements", "Draft platform-wide notices", onClick = { onNavigate("Announcements") })
+        ModuleRow(Icons.Rounded.Campaign, "Announcements", "Publish notices to Android, iOS or both", onClick = { onNavigate("Announcements") })
+        ModuleRow(Icons.Rounded.SystemUpdate, "Platform operations", "Release records, remote settings and campaign drafts", onClick = { onNavigate("Operations") })
         ModuleRow(Icons.Rounded.Policy, "Security & audit", "Review privileged access")
         Text("Metrics are fetched from the BirrFlow Supabase project. Financial totals remain unavailable until the consumer ledger is migrated and verified.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
     }
