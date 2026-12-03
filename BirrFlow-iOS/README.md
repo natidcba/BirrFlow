@@ -1,6 +1,6 @@
 # BirrFlow iOS — Foundation
 
-This folder contains the first native iOS implementation foundation for BirrFlow.
+This folder contains the native iOS implementation foundation for BirrFlow. The target is feature parity with Android, not a reduced companion app.
 
 ## Platform strategy
 - Keep the existing Android application and its SMS transaction detection unchanged.
@@ -17,6 +17,11 @@ The current Android README describes local account/transaction storage and a bac
 - `BirrFlowiOSApp.swift`: SwiftUI app entry point and local SwiftData container.
 - `TransactionRecord.swift`: local transaction model.
 - `ContentView.swift`: starter dashboard and manual transaction-entry flow.
+
+## Feature parity and backend safety
+See [FEATURE_PARITY.md](./FEATURE_PARITY.md) for the verified Android capabilities, iOS equivalents, release checklist, and backend safety gates.
+
+The connected Supabase project currently contains NEGUS Digital restaurant/business-platform tables and no BirrFlow financial ledger. It has not been modified for BirrFlow. Do not connect BirrFlow clients to it or add financial tables there until a dedicated backend is confirmed.
 
 ## Next implementation phases
 1. Inspect and document the existing Android transaction schema and business rules from the complete Android source.
