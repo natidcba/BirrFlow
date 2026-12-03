@@ -24,6 +24,7 @@ The following migration sources are stored in `BirrFlow-Admin/supabase/migration
 4. `20261203173444_profile_privilege_cleanup.sql` — least-privilege profile writes.
 5. `20261203174009_consumer_financial_schema.sql` — transactions, categories, budgets, merchant rules, goals, account type and cloud-synced preferences.
 6. `20261203174022_financial_schema_trigger_fix_and_default_categories.sql` — transaction-specific sync version trigger and 16 seeded Android default categories.
+7. `20261203174200_release_campaign_activation_guard.sql` — HTTPS-only campaign links and draft-only release/campaign creation until delivery and signed-store integrations are ready.
 
 **Verified database state:** 17 public tables; all 17 have RLS enabled. The 16 seeded categories match the Android default catalogue. No production users or personal financial records have been added yet.
 
@@ -45,8 +46,8 @@ Amounts are stored as integer minor units (ETB santim), not floating-point value
 
 - Shared account identity and financial records are intended for Android and iOS.
 - Platform-targeted announcements, release inventory, remote configuration and campaign records are represented in the database.
-- Native binary updates still require signed releases through Google Play / an authorized Android distribution channel or Apple App Store / TestFlight. Database settings cannot silently replace native code.
-- Campaign serving is not active until consent/opt-out, frequency enforcement, a real serving provider and event validation are implemented.
+- Release records can currently be saved as drafts only. Native binary updates still require signed releases through Google Play / an authorized Android distribution channel or Apple App Store / TestFlight. Database settings cannot silently replace native code.
+- Campaigns can currently be saved as drafts only. Serving is blocked until consent/opt-out, frequency enforcement, a real serving provider and event validation are implemented.
 - Push delivery is not active until a push provider and platform credentials are configured.
 
 ## Next integration gates
