@@ -40,6 +40,7 @@ private val Danger = Color(0xFFFF7777)
 class MainActivity : ComponentActivity() {
     private var unlocked by mutableStateOf(false)
     private var authMessage by mutableStateOf<String?>(null)
+    private var adminSession by mutableStateOf<AdminSession?>(null)
     private lateinit var biometricPrompt: BiometricPrompt
     private lateinit var promptInfo: BiometricPrompt.PromptInfo
 
@@ -72,7 +73,19 @@ class MainActivity : ComponentActivity() {
                 .setNegativeButtonText("Use device PIN")
         }
         promptInfo = promptBuilder.build()
-        setContent { AdminTheme { if (unlocked) AdminHome(onLock = { unlocked = false; authenticate() }) else LockScreen(authMessage, ::authenticate) } }
+        setContent {
+            AdminTheme {
+                when {
+                    !unlocked -> LockScreen(authMessage, ::authenticate)
+                    adminSession == null -> AdminAuthScreen(onSignedIn = { adminSession = it })
+                    else -> AdminHome(
+                        session = adminSession!!,
+                        onLock = { unlocked = false; authenticate() },
+                        onSignOut = { adminSession = null }
+                    )
+                }
+            }
+        }
         authenticate()
     }
 
@@ -156,7 +169,7 @@ private fun LockScreen(message: String?, onUnlock: () -> Unit) {
 private val tabs = listOf("Overview", "Users", "Activity", "Settings")
 
 @Composable
-private fun AdminHome(onLock: () -> Unit) {
+private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -> Unit) {
     var selected by remember { mutableStateOf("Overview") }
     var announcementTitle by remember { mutableStateOf("") }
     var announcementBody by remember { mutableStateOf("") }
@@ -180,6 +193,7 @@ private fun AdminHome(onLock: () -> Unit) {
                 Column {
                     Text("NEGUS  •  ADMIN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Text(selected, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("${session.role.uppercase()} ACCESS", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
                 }
                 IconButton(onClick = onLock) { Icon(Icons.Rounded.Lock, "Lock app", tint = Emerald) }
             }
@@ -294,7 +308,7 @@ private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, bo
 }
 
 @Composable
-private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit, onSignOut: () -> Unit) {
     PageColumn {
         SectionTitle("SECURITY")
         StatusRow("Biometric lock", "Always enabled", Emerald)
@@ -305,6 +319,9 @@ private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit) {
         ModuleRow(Icons.Rounded.Info, "About BirrFlow Admin", "Version 1.1 · NEGUS workspace", onClick = onAbout)
         Button(onClick = onLock, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Emerald)) {
             Icon(Icons.Rounded.Lock, null); Spacer(Modifier.width(8.dp)); Text("Lock admin app")
+        }
+        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out of admin account")
         }
         Text("The biometric gate is mandatory. Persistent account preferences and notification delivery will be added with the connected backend.", color = Muted, fontSize = 11.sp)
     }
