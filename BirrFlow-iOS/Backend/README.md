@@ -1,48 +1,62 @@
 # BirrFlow Supabase Backend
 
-This is the dedicated backend for BirrFlow and is separate from NEGUS Digital.
+This is the dedicated backend for BirrFlow. It is separate from NEGUS Digital.
 
 - Project name: BirrFlow
-- Project ref: wfrznthoiuwtdsrujohq
-- Region: ap-south-1
-- Project URL: https://wfrznthoiuwtdsrujohq.supabase.co
-- Status: ACTIVE_HEALTHY
+- Project ref: `wfrznthoiuwtdsrujohq`
+- Region: `ap-south-1`
+- Project URL: `https://wfrznthoiuwtdsrujohq.supabase.co`
+- Status: `ACTIVE_HEALTHY`
 
 ## Client configuration
 
-Use the Supabase **publishable** key for iOS and Android clients. Never put a secret key or service-role key in a mobile app, repository, or client-side configuration.
+Use only the Supabase **publishable** key in iOS and Android clients. Never put a secret key or service-role key in a mobile app, repository, or client-side configuration.
 
-Publishable key:
-`sb_publishable_fxt8-6JffUpNvUY0IJhGYw_tPb3wYaW`
+Publishable key: `sb_publishable_fxt8-6JffUpNvUY0IJhGYw_tPb3wYaW`
 
-## Deployed database foundation
+## Applied migrations
 
-The following migrations have been applied to the dedicated project and their SQL sources are stored in `BirrFlow-Admin/supabase/migrations/`:
+The following migration sources are stored in `BirrFlow-Admin/supabase/migrations/` and have been applied to this project:
 
-1. `20261203173203_birrflow_admin_foundation.sql` — profiles, staff roles, announcements, audit logs, role checks and initial admin RPCs.
+1. `20261203173203_birrflow_admin_foundation.sql` — profiles, staff roles, announcements, audit logs and initial admin RPCs.
 2. `20261203173312_platform_control_and_security_hardening.sql` — Android/iOS device registrations, release inventory, remote configuration, campaigns and client event tables.
-3. `20261203173412_rls_policy_and_rpc_hardening.sql` — consolidated row policies, platform targeting checks and function grants.
-4. `20261203173444_profile_privilege_cleanup.sql` — removes unnecessary profile write privileges.
+3. `20261203173412_rls_policy_and_rpc_hardening.sql` — RLS policy consolidation, platform targeting checks and function grants.
+4. `20261203173444_profile_privilege_cleanup.sql` — least-privilege profile writes.
+5. `20261203174009_consumer_financial_schema.sql` — transactions, categories, budgets, merchant rules, goals, account type and cloud-synced preferences.
+6. `20261203174022_financial_schema_trigger_fix_and_default_categories.sql` — transaction-specific sync version trigger and 16 seeded Android default categories.
 
-All current tables have RLS enabled. The database has no production users or financial ledger data yet. Admin RPCs are protected by role checks; the Supabase security advisor still flags authenticated access to SECURITY DEFINER RPCs because these endpoints are intentionally callable by signed-in staff and enforce owner/admin checks internally. Those findings must be rechecked after the final server/API design.
+**Verified database state:** 17 public tables; all 17 have RLS enabled. The 16 seeded categories match the Android default catalogue. No production users or personal financial records have been added yet.
 
-## Authentication and data migration
+## Android data model mapped
 
-The Android app currently stores local profiles and uses a six-digit local PIN. That PIN hash is not a cloud password and must not be uploaded or reused as a Supabase Auth credential.
+The inspected Android Room schema (version 1) contains `txns`, `categories`, `budgets`, `merchant_rules` and `goals`. The cloud schema maps the financial fields and adds stable client UUIDs, legacy local-ID mapping, soft deletes and sync versioning.
 
-The next implementation step is to connect Supabase Auth to the Admin app and consumer clients. Existing Android Room entities and migration behavior must be inventoried before financial tables are designed. Preserve local records and only enable sync after ownership, duplicate handling, offline queueing and conflict resolution are tested.
+Amounts are stored as integer minor units (ETB santim), not floating-point values. The raw SMS message body is intentionally excluded from cloud storage. The local six-digit PIN salt/hash is also excluded; Supabase Auth must use a new cloud credential and account-recovery flow.
+
+## Security
+
+- Financial tables are private to `auth.uid()`; no admin client has direct access to individual transaction rows.
+- Profile updates are column-restricted: users can edit display name/phone, not account status or account type.
+- Privileged admin RPCs perform server-side role checks and write audit records.
+- The Supabase advisor reports 11 warnings for authenticated execution of SECURITY DEFINER functions. These are the role-checked admin RPCs and helper functions intentionally called by signed-in staff; they must remain under review and be tested against ordinary, support, analyst, admin and owner accounts.
+- Never expose the service-role/secret key.
 
 ## Platform control
 
-- Android and iOS share the same cloud identity and per-user financial data.
-- Admin release records, minimum/recommended versions, platform-targeted announcements, remote configuration and campaign records are now represented in the database.
-- Native binary updates still require signed releases distributed through Google Play / an authorized Android channel or Apple App Store / TestFlight. Admin database changes cannot silently replace native code.
-- Campaign delivery and metrics remain inactive until an approved ad-serving provider, user consent/opt-out handling, frequency enforcement and real client event reporting are implemented.
-- Push delivery remains inactive until an actual push provider and platform credentials are configured.
+- Shared account identity and financial records are intended for Android and iOS.
+- Platform-targeted announcements, release inventory, remote configuration and campaign records are represented in the database.
+- Native binary updates still require signed releases through Google Play / an authorized Android distribution channel or Apple App Store / TestFlight. Database settings cannot silently replace native code.
+- Campaign serving is not active until consent/opt-out, frequency enforcement, a real serving provider and event validation are implemented.
+- Push delivery is not active until a push provider and platform credentials are configured.
 
-## Privacy and platform differences
+## Next integration gates
 
-- Android and iOS must use the same authenticated user identity and shared financial records.
-- iOS cannot read the entire SMS inbox like Android. Use manual entry and user-initiated import paths where supported; do not promise automatic inbox scanning on iOS.
-- Never expose financial transaction descriptions to the admin dashboard by default. Start with aggregate metrics and audited access.
-- Never expose the service-role/secret key in either mobile app or GitHub.
+1. Connect the consumer Android app to Supabase Auth.
+2. Add stable sync UUIDs and Room migrations while preserving all existing local data.
+3. Implement idempotent upload/download, offline outbox, retries, soft-delete propagation and conflict resolution.
+4. Connect the iOS client to the same Auth identity and tables.
+5. Test cross-device sync and RLS isolation with at least two ordinary accounts.
+6. Complete macOS/Xcode build, Apple signing, TestFlight and device tests.
+7. Finish Admin campaigns, remote config, release operations, push provider, persistent encrypted sessions and activity logs.
+
+iOS cannot read the entire SMS inbox like Android. It must use manual entry and user-initiated import/share flows where supported.
