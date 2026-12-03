@@ -1,46 +1,62 @@
-# BirrFlow iOS feature-parity plan
+# BirrFlow Android-to-iOS feature parity
 
-The iPhone app is intended to be a full BirrFlow client, not a reduced companion. The Android app remains the reference implementation. Do not mark a feature complete until its iOS behavior, data rules, and tests match Android.
+The Android source snapshot from the successful repository build was extracted and inspected. Android remains the reference implementation. iOS must provide equivalent workflows and shared cloud data wherever the platform permits.
 
-## Confirmed Android capabilities from the repository's account and overlay sources
+## Verified Android product features
 
-| Area | Android behavior verified in source | iOS implementation requirement |
+| Area | Confirmed implementation | iOS requirement |
 |---|---|---|
-| Identity | Local profiles with name, email/phone, account type, six-digit PIN; register, login, return-account unlock, logout; multiple profiles | Secure sign-in and account switching. Never reuse Android's local PIN hash as a cloud credential. Use a proper account recovery flow. |
-| Account types | Business Owner, Student, Employee, Personal User | Preserve the same choices and profile metadata. |
-| Ledger isolation | Each local profile has its own Room database; first profile inherits legacy `birrflow.db` | Scope every cloud record to the authenticated user; do not expose one profile's records to another. |
-| SMS transaction intake | Android receives/parses supported bank and wallet SMS messages | iOS cannot read the full SMS inbox. Provide manual entry and user-initiated import/share options where available; clearly explain this platform difference. |
-| Provider analytics | Income, expense, net and transaction counts by bank/e-money provider for a selected period | Match Android calculations and provider labels once the full bank/provider enum is ported. |
-| Date analytics | Preset periods, custom start/end dates, Ethiopian calendar year handling | Match period boundaries, local timezone (EAT), custom date selection and Ethiopian-calendar behavior. |
-| Localization and display | English/Amharic labels and amount-visibility setting are present in Android overlay sources | Provide equivalent language and privacy controls with accessible iOS controls. |
-| Security and appearance | Biometric lock, theme and cinematic appearance settings are referenced in Android source | Use Face ID / device passcode with equivalent lock behavior; match supported appearance preferences. |
+| Local identity | Multiple local profiles; name, contact, account type; local six-digit PIN; separate Room database per profile | Use Supabase Auth email/phone identity and account recovery. Never upload/reuse the six-digit PIN hash. Preserve profile account type. |
+| Account types | Business Owner, Student, Employee, Personal User | Same account-type options; this is profile metadata, not an admin/security role. |
+| Transactions | Income/expense; amount, fee, optional balance; bank/provider; counterparty; merchant key; reference; timestamp; category; note; personal/business ledger; pending/done/skipped review; SMS/shared/manual source | Same transaction semantics, integer minor units, review state and personal/business separation. |
+| SMS parsing | Bank/wallet SMS parser, sender/provider matching, message-body hash duplicate detection, recent/live expense review flow | iOS cannot scan the full SMS inbox. Offer manual entry and user-initiated share/import paths supported by iOS. Never claim full inbox parity. |
+| Providers | Telebirr, CBE Birr, CBE, BOA, Awash, Dashen, Amole, Abay, Wegagen, Zemen, Nib, Coop, Hibret, Bunna, Enat, Siinqee, M-PESA, Oromia, Lion, DBE, Debub Global, Global, ZamZam, Hijra, Goh Betoch, Amhara, Ahadu, Tsehay, Tsedey, Shabelle, Sidama, Gadaa, Omo, Berhan, Rammis, Siket, Addis Bank, Addis International, e-Birr, HelloCash, M-Birr, Kacha, Yaya Wallet, GizePay, VitaBirr, ToloPay, FinPay, AdmasPay, Cash and Other | Port provider labels and matching display rules. Provider-specific automatic intake is Android-only unless iOS offers a supported import path. |
+| Categories | 16 seeded categories (12 expense, 4 income), English and Amharic names, emoji, color, type; user-created categories supported | Same seeded catalogue, localized names, custom categories and ordering. |
+| Budgets | Overall budget (category ID 0) and per-category limits | Same overall/per-category budget behavior. |
+| Merchant rules | Remember category and personal/business ledger per merchant key | Same learning behavior, scoped to the authenticated account. |
+| Goals | Name, emoji, target amount, saved amount, optional deadline, creation date, progress | Same goal creation/editing/progress behavior. |
+| Analytics | Income, expense, net, provider counts; shared period filters; personal/business ledger filters; pending/review states | Match calculation logic and filters exactly. |
+| Calendar and locale | English, Amharic and Oromo settings; Ethiopian calendar option; date handling | Match all three languages, EAT timezone and Ethiopian calendar calculations. |
+| Privacy and appearance | Hide amounts, biometric lock, screenshot/recents privacy, cinematic/reduced-motion preference, system/dark/light theme | Use Face ID/device passcode, iOS screen-capture/privacy affordances where available, and equivalent appearance settings. |
+| Notifications | Expense/income notifications, pending transaction review notifications, reminders | Recreate supported local and push notifications with user permission and preference controls. |
+| Import/export | SMS inbox import on Android; shared/pasted message ingestion; CSV export | Manual entry, share-sheet import and CSV export. SMS inbox scanning remains Android-only. |
+| Data reset | User can clear transactions, budgets, goals and merchant rules; categories are reseeded | Provide an explicit confirmation and equivalent deletion behavior, while keeping cloud account deletion separate and clear. |
 
-## Not yet verified
+## Actual Android Room entities
 
-The zipped Android application source contains the full feature implementation, but this repository inspection has so far only exposed the build archive and the overlay source. Do not assume budgets, recurring transactions, exports, category editing, or any other uninspected feature exists. Extract and inventory the complete Android source before closing the parity checklist.
+The Android Room database currently contains:
 
-## Shared-data architecture gate
+- `txns`: transaction records with amount/fee/balance in minor units, bank, counterparty, merchant key, reference, timestamp, category, note, ledger, review state, source, body hash and local raw SMS body.
+- `categories`: localized system and custom categories.
+- `budgets`: per-category budget limits; category ID 0 is the overall budget.
+- `merchant_rules`: remembered merchant category and ledger.
+- `goals`: savings targets and progress.
 
-The currently connected Supabase project is named **NEGUS Digital**. Its existing public tables are for a business/restaurant platform (businesses, menus, orders, branches, staff, plans, and payment requests); its migration history does not show a BirrFlow financial ledger. Do not add BirrFlow financial tables to that project or point the iOS app at it until the owner confirms it is the intended BirrFlow backend or provisions a dedicated project.
+The Room schema is version 1. Each local account uses its own database file; the first account retains `birrflow.db`. Existing transaction rows must be preserved during the future Room migration.
 
-The Android app currently stores profiles and transactions locally. A safe migration must be opt-in and non-destructive:
-1. Create a dedicated BirrFlow backend with Supabase Auth and per-user row-level security.
-2. Define and test the canonical ledger schema from the complete Android `Txn`, category, settings, and database models.
-3. Add Android cloud sign-in/sync without deleting or rewriting existing Room databases.
-4. Add iOS sign-in, local/offline persistence, sync queue, conflict handling, and account export/deletion.
-5. Test two-device synchronization and cross-account isolation before enabling it for users.
+## Deployed shared cloud schema
 
-Never ship a Supabase service-role key in either client. The iOS client may use only the public publishable/anon key with RLS enforced.
+The dedicated BirrFlow Supabase project now contains:
 
-## Release gates
+- profiles and profile account type;
+- system/custom categories (the 16 Android default categories are seeded);
+- transactions, budgets, merchant rules, goals and cloud-synced user preferences;
+- device installations, app releases, remote configuration, announcements, campaign records and event reporting;
+- admin roles and append-only audit records.
 
-- [ ] Complete Android source and feature inventory reviewed.
-- [ ] Canonical data model mapped field-for-field from Android.
-- [ ] Dedicated backend confirmed and secured with RLS tests.
-- [ ] Android migration and backward compatibility tested.
-- [ ] iOS screens and behavior match each verified Android feature.
-- [ ] iOS offline mode and sync conflict tests pass.
-- [ ] Xcode project, signing, macOS CI, and device tests pass.
-- [ ] TestFlight validation completed.
+All public tables have RLS enabled. Financial records are scoped to `auth.uid()`; admin clients do not receive direct read access to transaction rows. Raw SMS bodies and local PIN hashes are not stored in cloud tables.
 
-This source-only repository state is not yet a runnable or release-ready iOS app. A successful Xcode build and real-device test are required before claiming iPhone compatibility.
+## Safe migration and sync requirements
+
+1. Add a stable UUID sync identifier to each existing local transaction/category/goal. Generate and persist it locally before uploading.
+2. Sign in using Supabase Auth; do not silently convert local PIN hashes into cloud passwords.
+3. Upload categories first and map local category IDs to cloud UUIDs.
+4. Upload transactions, budgets, merchant rules, goals and preferences in an idempotent migration batch. The cloud schema includes legacy local-ID mapping fields and per-user unique client IDs.
+5. Keep the original Room database intact until the user confirms migration success and a verified backup/export exists.
+6. Add an offline outbox, retry/backoff, soft-delete propagation, sync version checks and deterministic conflict resolution.
+7. Test with two accounts and two devices: no account may read or overwrite another account's data.
+8. Only enable automatic sync after restore, partial-failure and duplicate-import tests pass.
+
+## iOS build status
+
+The repository currently contains an iOS starter source folder, not a complete Xcode project. There is no verified Xcode build, signing configuration, TestFlight upload or real-device test yet. Native iOS compilation requires macOS/Xcode CI and Apple signing configuration. Do not mark iOS compatibility complete until those gates pass.
