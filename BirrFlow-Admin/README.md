@@ -1,37 +1,79 @@
 # BirrFlow Admin
 
-Separate Android administrator application for BirrFlow (NEGUS).
+A separate private Android administrator app for the BirrFlow consumer apps. It is not part of the consumer app and does not use the NEGUS Digital backend.
 
 ## Android app
+
 - Kotlin + Jetpack Compose, dark/emerald/gold UI.
-- Native AndroidX BiometricPrompt gate using strong biometrics with device-credential fallback.
-- Overview, Users, Activity and Settings tabs.
-- Search and category filters are UI-ready; platform data is deliberately not fabricated.
-- Settings currently control the current UI session. Persistent settings require secure preference/backend wiring.
+- AndroidX BiometricPrompt gate with device-credential fallback.
+- Supabase Auth email/password sign-in and account registration screen.
+- Role lookup against `public.admin_roles`; accounts without an assigned staff role are denied access.
+- Live platform overview through the role-checked `admin_platform_overview()` RPC.
+- User directory through `admin_list_users()`.
+- Activate/restrict/suspend controls through the audited `admin_set_user_status()` RPC.
+- Platform-targeted announcement publishing through `admin_publish_announcement()`.
+- Uses only the Supabase publishable key. No service-role or secret key is embedded.
+- Auth session is currently held in memory; persistent encrypted session storage and explicit session revocation are still pending.
 
 ## Build
+
 Requires JDK 17 and Android SDK 35.
+
 ```bash
 gradle :app:assembleDebug
 ```
 
-## Backend foundation (Supabase)
-The SQL migration at `supabase/migrations/202611200001_birrflow_admin.sql` creates:
-- profiles linked to Supabase Auth identities;
-- server-side admin roles;
-- announcements;
-- append-only-by-client audit/event visibility;
-- RLS policies and a role-checked admin overview RPC.
+The GitHub Actions workflow `.github/workflows/build-admin.yml` builds, verifies and uploads a debug APK artifact on Admin source changes.
 
-Apply the migration to a Supabase project. Create the first Auth user, then promote that exact UUID to owner using the bootstrap SQL comment in the migration. Keep the service-role key server-side only.
+## Backend
 
-## Integration status and required next phase
-This repository's existing BirrFlow Android app currently stores account and transaction data locally. The new admin schema is a secure backend foundation, **not a completed live migration**. Before real users appear:
-1. Create a Supabase project and apply the migration.
-2. Configure the main BirrFlow app with Supabase Auth and migrate/opt-in existing accounts.
-3. Configure the admin app with the project URL and anon key (these are public client config, not service-role secrets).
-4. Implement authenticated Supabase client calls for overview, users, announcements and events; enforce all role checks through RLS/RPC.
-5. Add server-side audited account status changes and announcement publishing.
-6. Test with non-admin, support, analyst and owner accounts.
+BirrFlow has a dedicated Supabase project. It is separate from NEGUS Digital.
 
-The current UI clearly marks data as unavailable until that integration is complete. It does not expose private financial records to administrators by default.
+- Project ref: `wfrznthoiuwtdsrujohq`
+- Project URL: `https://wfrznthoiuwtdsrujohq.supabase.co`
+
+Applied migration sources are stored in `supabase/migrations/`:
+
+1. `20261203173203_birrflow_admin_foundation.sql`
+2. `20261203173312_platform_control_and_security_hardening.sql`
+3. `20261203173412_rls_policy_and_rpc_hardening.sql`
+4. `20261203173444_profile_privilege_cleanup.sql`
+5. `20261203174009_consumer_financial_schema.sql`
+6. `20261203174022_financial_schema_trigger_fix_and_default_categories.sql`
+7. `20261203174200_release_campaign_activation_guard.sql`
+
+The schema includes profiles, staff roles, audit logs, platform/device registrations, app release inventory, remote configuration, announcements, campaigns, transactions, categories, budgets, merchant rules, goals and cloud preferences. All 17 public tables have RLS enabled. The 16 standard Android categories are seeded. Admin mutations run through role-checked RPCs and are audited.
+
+## First owner account
+
+1. Open the Admin app and choose **Create a new account**.
+2. Register using the email and password that should own the BirrFlow platform.
+3. Complete email verification if Supabase Auth requests it.
+4. The account does not automatically become an administrator. After registration, the project owner must assign the exact Auth user UUID the `owner` role in the Supabase SQL Editor. Never grant owner access based only on a display name or a client-side claim.
+
+Example SQL, to run only after confirming the intended account's exact email:
+
+```sql
+insert into public.admin_roles (user_id, role)
+select id, 'owner'
+from auth.users
+where email = 'YOUR_CONFIRMED_ADMIN_EMAIL'
+on conflict (user_id) do update set role = 'owner';
+```
+
+Do not share the account password or any secret key in chat.
+
+## Current integration status
+
+The Admin app now has live authentication, overview, user-directory, account-status and announcement RPC wiring in source. It still needs a successful CI build and a real owner account to exercise these paths against the backend.
+
+Not yet implemented or verified:
+- consumer Android/iOS Supabase authentication and financial-data sync;
+- full Android Room entity inventory and lossless migration;
+- campaign creation UI, ad serving, consent/frequency enforcement and provider analytics;
+- push-notification provider setup and delivery;
+- release automation with Google Play / Apple App Store signing and credentials;
+- encrypted persistent Admin session storage and session revocation;
+- complete activity/security log screens and full staff-role management.
+
+Never claim these as live until the real end-to-end tests pass. Admin metrics must remain unavailable rather than fabricated when their source data is not yet connected.

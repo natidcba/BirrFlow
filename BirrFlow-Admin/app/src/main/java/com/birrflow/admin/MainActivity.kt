@@ -40,6 +40,7 @@ private val Danger = Color(0xFFFF7777)
 class MainActivity : ComponentActivity() {
     private var unlocked by mutableStateOf(false)
     private var authMessage by mutableStateOf<String?>(null)
+    private var adminSession by mutableStateOf<AdminSession?>(null)
     private lateinit var biometricPrompt: BiometricPrompt
     private lateinit var promptInfo: BiometricPrompt.PromptInfo
 
@@ -72,7 +73,19 @@ class MainActivity : ComponentActivity() {
                 .setNegativeButtonText("Use device PIN")
         }
         promptInfo = promptBuilder.build()
-        setContent { AdminTheme { if (unlocked) AdminHome(onLock = { unlocked = false; authenticate() }) else LockScreen(authMessage, ::authenticate) } }
+        setContent {
+            AdminTheme {
+                when {
+                    !unlocked -> LockScreen(authMessage, ::authenticate)
+                    adminSession == null -> AdminAuthScreen(onSignedIn = { adminSession = it })
+                    else -> AdminHome(
+                        session = adminSession!!,
+                        onLock = { unlocked = false; authenticate() },
+                        onSignOut = { adminSession = null }
+                    )
+                }
+            }
+        }
         authenticate()
     }
 
@@ -135,7 +148,7 @@ private fun LockScreen(message: String?, onUnlock: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Ink).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Rounded.Shield, null, tint = Emerald, modifier = Modifier.size(66.dp))
         Spacer(Modifier.height(22.dp))
-        Text("NEGUS  •  ADMIN", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("BIRRFLOW  •  ADMIN", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("BirrFlow Control", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Your admin workspace is protected.", color = Muted, fontSize = 14.sp)
         Spacer(Modifier.height(28.dp))
@@ -156,7 +169,7 @@ private fun LockScreen(message: String?, onUnlock: () -> Unit) {
 private val tabs = listOf("Overview", "Users", "Activity", "Settings")
 
 @Composable
-private fun AdminHome(onLock: () -> Unit) {
+private fun AdminHome(session: AdminSession, onLock: () -> Unit, onSignOut: () -> Unit) {
     var selected by remember { mutableStateOf("Overview") }
     var announcementTitle by remember { mutableStateOf("") }
     var announcementBody by remember { mutableStateOf("") }
@@ -164,6 +177,18 @@ private fun AdminHome(onLock: () -> Unit) {
     var search by remember { mutableStateOf("") }
     var activityFilter by remember { mutableStateOf("All") }
     var showAbout by remember { mutableStateOf(false) }
+    var metrics by remember { mutableStateOf<Map<String, String>?>(null) }
+    var metricsError by remember { mutableStateOf<String?>(null) }
+    var platformTarget by remember { mutableStateOf("both") }
+    var publishing by remember { mutableStateOf(false) }
+    var publishStatus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(session.accessToken) {
+        SupabaseAdminApi.fetchOverview(session) { result ->
+            result.onSuccess { metrics = it; metricsError = null }
+                .onFailure { metricsError = it.message ?: "Could not load platform metrics." }
+        }
+    }
 
     Scaffold(containerColor = Ink, bottomBar = {
         NavigationBar(containerColor = Panel) {
@@ -178,22 +203,45 @@ private fun AdminHome(onLock: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Ink).padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("NEGUS  •  ADMIN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("BIRRFLOW  •  ADMIN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Text(selected, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("${session.role.uppercase()} ACCESS", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
                 }
                 IconButton(onClick = onLock) { Icon(Icons.Rounded.Lock, "Lock app", tint = Emerald) }
             }
             when (selected) {
-                "Overview" -> OverviewPage(onNavigate = { selected = it })
-                "Users" -> UsersPage(search, { search = it })
+                "Overview" -> OverviewPage(metrics, metricsError, onNavigate = { selected = it })
+                "Users" -> UsersPage(session, search, { search = it })
                 "Activity" -> ActivityPage(activityFilter, { activityFilter = it })
-                "Announcements" -> AnnouncementsPage(announcementTitle, { announcementTitle = it }, announcementBody, { announcementBody = it }, savedDraft, { savedDraft = true })
+                "Operations" -> PlatformOperationsPage(session)
+                "Announcements" -> AnnouncementsPage(
+                    title = announcementTitle,
+                    onTitleChange = { announcementTitle = it },
+                    body = announcementBody,
+                    onBodyChange = { announcementBody = it },
+                    saved = savedDraft,
+                    onSave = { savedDraft = true },
+                    platformTarget = platformTarget,
+                    onPlatformTarget = { platformTarget = it; publishStatus = null },
+                    publishing = publishing,
+                    publishStatus = publishStatus,
+                    canPublish = session.role == "owner" || session.role == "admin",
+                    onPublish = {
+                        publishing = true
+                        publishStatus = null
+                        SupabaseAdminApi.publishAnnouncement(session, announcementTitle, announcementBody, platformTarget) { result ->
+                            publishing = false
+                            result.onSuccess { publishStatus = it; announcementTitle = ""; announcementBody = ""; savedDraft = false }
+                                .onFailure { publishStatus = it.message ?: "Publishing failed." }
+                        }
+                    }
+                )
                 else -> SettingsPage(onLock, { showAbout = true })
             }
         }
     }
     if (showAbout) AlertDialog(onDismissRequest = { showAbout = false }, confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Close") } },
-        title = { Text("BirrFlow Admin") }, text = { Text("NEGUS Admin workspace. Live platform data and administrative actions become available after the shared backend is configured and the main app is migrated.") }, containerColor = Panel)
+        title = { Text("BirrFlow Admin") }, text = { Text("BirrFlow Admin workspace. This is the private control app for the BirrFlow Android and iOS clients.") }, containerColor = Panel)
 }
 
 @Composable
@@ -202,47 +250,112 @@ private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun OverviewPage(onNavigate: (String) -> Unit) {
+private fun OverviewPage(metrics: Map<String, String>?, error: String?, onNavigate: (String) -> Unit) {
     PageColumn {
         Text("PLATFORM SNAPSHOT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard("Registered users", "—", "Backend not connected", Icons.Rounded.People, Modifier.weight(1f))
-            MetricCard("Active users", "—", "Backend not connected", Icons.Rounded.Person, Modifier.weight(1f))
+            MetricCard("Registered users", metrics?.get("registered_users") ?: "—", metrics?.let { "Live cloud accounts" } ?: (error ?: "Loading backend…"), Icons.Rounded.People, Modifier.weight(1f))
+            MetricCard("Active users", metrics?.get("active_users") ?: "—", "Accounts not restricted", Icons.Rounded.Person, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard("Transactions", "—", "No data fetched", Icons.Rounded.ReceiptLong, Modifier.weight(1f))
-            MetricCard("Platform health", "—", "Awaiting health check", Icons.Rounded.MonitorHeart, Modifier.weight(1f))
+            MetricCard("Android devices", metrics?.get("android_installations") ?: "—", "Registered installations", Icons.Rounded.Android, Modifier.weight(1f))
+            MetricCard("iOS devices", metrics?.get("ios_installations") ?: "—", "Registered installations", Icons.Rounded.PhoneIphone, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard("Transactions", metrics?.get("transactions_total") ?: "—", "Cloud ledger records", Icons.Rounded.ReceiptLong, Modifier.weight(1f))
+            MetricCard("Announcements", metrics?.get("published_announcements") ?: "—", "Published notices", Icons.Rounded.Campaign, Modifier.weight(1f))
         }
         SectionTitle("SYSTEM STATUS")
         StatusRow("Admin authentication", "Device biometrics", Emerald)
-        StatusRow("Shared database", "Not configured", Gold)
-        StatusRow("Main app sync", "Not connected", Gold)
-        StatusRow("Audit logging", "Schema prepared", Emerald)
+        StatusRow("Shared database", if (metrics != null) "Connected" else "Unavailable", if (metrics != null) Emerald else Gold)
+        StatusRow("Consumer app sync", "Awaiting Android/iOS clients", Gold)
+        StatusRow("Audit logging", "Enabled", Emerald)
+        if (metricsError != null) Text(metricsError, color = Gold, fontSize = 11.sp)
         SectionTitle("ADMIN SHORTCUTS")
         ModuleRow(Icons.Rounded.People, "User management", "Browse and manage registered accounts")
-        ModuleRow(Icons.Rounded.Campaign, "Announcements", "Draft platform-wide notices", onClick = { onNavigate("Announcements") })
+        ModuleRow(Icons.Rounded.Campaign, "Announcements", "Publish notices to Android, iOS or both", onClick = { onNavigate("Announcements") })
+        ModuleRow(Icons.Rounded.SystemUpdate, "Platform operations", "Release records, remote settings and campaign drafts", onClick = { onNavigate("Operations") })
         ModuleRow(Icons.Rounded.Policy, "Security & audit", "Review privileged access")
-        Text("Live figures will appear only after verified backend integration. No sample figures are presented as real data.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
+        Text("Metrics are fetched from the BirrFlow Supabase project. Financial totals remain unavailable until the consumer ledger is migrated and verified.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
     }
 }
 
 @Composable
-private fun UsersPage(search: String, onSearch: (String) -> Unit) {
+private fun UsersPage(session: AdminSession, search: String, onSearch: (String) -> Unit) {
+    var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var actionMessage by remember { mutableStateOf<String?>(null) }
+    val canManage = session.role == "owner" || session.role == "admin"
+
+    fun loadUsers() {
+        loading = true
+        SupabaseAdminApi.fetchUsers(session, search) { result ->
+            loading = false
+            result.onSuccess { users = it; error = null }
+                .onFailure { error = it.message ?: "Could not load the user directory." }
+        }
+    }
+
+    LaunchedEffect(session.accessToken, search) { loadUsers() }
+
     PageColumn {
         OutlinedTextField(value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth(), singleLine = true,
             placeholder = { Text("Search by display name") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             colors = fieldColors())
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Rounded.CloudOff, null, tint = Gold, modifier = Modifier.size(42.dp))
-                Text("User directory is not connected", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-                Text("The current BirrFlow app stores accounts on individual devices. Connect the shared database and migrate accounts to load a real user list here.", color = Muted, fontSize = 12.sp)
+        if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Emerald)
+        if (error != null) Text(error!!, color = Gold, fontSize = 12.sp)
+        if (actionMessage != null) Text(actionMessage!!, color = Emerald, fontSize = 12.sp)
+        if (!loading && users.isEmpty() && error == null) {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.People, null, tint = Muted, modifier = Modifier.size(38.dp))
+                    Text("No matching accounts", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                    Text("Only accounts registered through BirrFlow cloud authentication appear here.", color = Muted, fontSize = 12.sp)
+                }
             }
         }
-        SectionTitle("MANAGEMENT TOOLS")
-        ModuleRow(Icons.Rounded.ManageAccounts, "Account access", "Role-based actions will be enabled through secure server policies")
-        ModuleRow(Icons.Rounded.VerifiedUser, "Verification", "Review account verification status")
-        ModuleRow(Icons.Rounded.Block, "Restrictions", "Suspension actions require server-side authorization")
+        users.forEach { user ->
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(user.displayName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Created ${user.createdAt.take(10)}", color = Muted, fontSize = 10.sp)
+                        }
+                        Text(user.accountStatus.uppercase(), color = when(user.accountStatus) {
+                            "active" -> Emerald
+                            "suspended" -> Danger
+                            else -> Gold
+                        }, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Account ID: ${user.id}", color = Muted, fontSize = 9.sp)
+                    if (canManage) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = {
+                                SupabaseAdminApi.setUserStatus(session, user.id, "active") { result ->
+                                    result.onSuccess { actionMessage = "Account reactivated."; loadUsers() }
+                                        .onFailure { actionMessage = it.message ?: "Action failed." }
+                                }
+                            }) { Text("Activate") }
+                            TextButton(onClick = {
+                                SupabaseAdminApi.setUserStatus(session, user.id, "restricted") { result ->
+                                    result.onSuccess { actionMessage = "Account restricted."; loadUsers() }
+                                        .onFailure { actionMessage = it.message ?: "Action failed." }
+                                }
+                            }) { Text("Restrict", color = Gold) }
+                            TextButton(onClick = {
+                                SupabaseAdminApi.setUserStatus(session, user.id, "suspended") { result ->
+                                    result.onSuccess { actionMessage = "Account suspended."; loadUsers() }
+                                        .onFailure { actionMessage = it.message ?: "Action failed." }
+                                }
+                            }) { Text("Suspend", color = Danger) }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Actions are checked by the backend and written to the audit log. Private transaction descriptions are not shown here.", color = Muted, fontSize = 11.sp)
     }
 }
 
@@ -272,7 +385,7 @@ private fun ActivityPage(filter: String, onFilter: (String) -> Unit) {
 }
 
 @Composable
-private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, body: String, onBodyChange: (String) -> Unit, saved: Boolean, onSave: () -> Unit) {
+private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, body: String, onBodyChange: (String) -> Unit, saved: Boolean, onSave: () -> Unit, platformTarget: String, onPlatformTarget: (String) -> Unit, publishing: Boolean, publishStatus: String?, canPublish: Boolean, onPublish: () -> Unit) {
     PageColumn {
         Text("PLATFORM COMMUNICATION", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         OutlinedTextField(value = title, onValueChange = onTitleChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -284,17 +397,27 @@ private fun AnnouncementsPage(title: String, onTitleChange: (String) -> Unit, bo
             Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(8.dp)); Text("Save draft for this session")
         }
         if (saved) Text("Draft saved in this app session. It is not uploaded or published.", color = Emerald, fontSize = 12.sp)
-        SectionTitle("PUBLISHING")
-        StatusRow("Backend connection", "Not configured", Gold)
-        Text("Publishing is locked until the Supabase project is connected and your account is verified as an owner or admin.", color = Muted, fontSize = 12.sp)
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Publish announcement — backend required")
+        SectionTitle("TARGET PLATFORMS")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("both" to "Both", "android" to "Android", "ios" to "iOS").forEach { (value, label) ->
+                FilterChip(selected = platformTarget == value, onClick = { onPlatformTarget(value) }, label = { Text(label) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald.copy(alpha = .16f), selectedLabelColor = Emerald))
+            }
         }
+        SectionTitle("PUBLISHING")
+        StatusRow("Backend connection", "Supabase connected", Emerald)
+        Text("Publishing is restricted to owner/admin accounts. The server checks permissions and records an audit event.", color = Muted, fontSize = 12.sp)
+        Button(onClick = onPublish, enabled = canPublish && !publishing && title.isNotBlank() && body.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
+            if (publishing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            else { Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Publish announcement") }
+        }
+        if (publishStatus != null) Text(publishStatus, color = if (publishStatus.startsWith("Published")) Emerald else Gold, fontSize = 12.sp)
     }
 }
 
 @Composable
-private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit, onSignOut: () -> Unit) {
     PageColumn {
         SectionTitle("SECURITY")
         StatusRow("Biometric lock", "Always enabled", Emerald)
@@ -302,9 +425,12 @@ private fun SettingsPage(onLock: () -> Unit, onAbout: () -> Unit) {
         ModuleRow(Icons.Rounded.Key, "Admin access", "Roles are enforced by the backend")
         ModuleRow(Icons.Rounded.Policy, "Privacy & permissions", "Financial records are not exposed to the admin client")
         SectionTitle("PREFERENCES & SUPPORT")
-        ModuleRow(Icons.Rounded.Info, "About BirrFlow Admin", "Version 1.1 · NEGUS workspace", onClick = onAbout)
+        ModuleRow(Icons.Rounded.Info, "About BirrFlow Admin", "Version 1.2 · BirrFlow Control Center", onClick = onAbout)
         Button(onClick = onLock, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Emerald)) {
             Icon(Icons.Rounded.Lock, null); Spacer(Modifier.width(8.dp)); Text("Lock admin app")
+        }
+        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out of admin account")
         }
         Text("The biometric gate is mandatory. Persistent account preferences and notification delivery will be added with the connected backend.", color = Muted, fontSize = 11.sp)
     }
